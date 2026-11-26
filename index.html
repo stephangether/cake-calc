@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tortenpreis-Rechner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Figtree:wght@400;600;700&display=swap">
+<style>
+/*
+VOICE: freundlich, präzise – ein Werkzeug für die Backstube, kein Spielzeug.
+IDEA: das Preisschild, das neben der Torte in der Vitrine steht.
+PICTURE: großes himbeerrotes Preisschild mit Gesamtpreis, Stückpreis und Kostenaufteilung, live.
+COLOUR and TYPE: weiß, Himbeere #b3164a, Schoko #3b2219, Akzent Pistazie-frei → Zuckerrosa #ffd9e3; Young Serif + Figtree.
+LAYOUT: Eingaben links in einer ruhigen Spalte, Preisschild rechts klebend; unter 900px Preisschild oben.
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#1a1210);--ink:light-dark(#2a1912,#f6ebe6);--mute:light-dark(#7a6259,#b9a39a);
+--line:light-dark(#efdfd9,#3a2a25);--field:light-dark(#fff,#241915);--rasp:light-dark(#b3164a,#e0477a);
+--rasp-ink:#fff;--sugar:light-dark(#ffe3ea,#3a1a24);--choc:light-dark(#3b2219,#f1d9cf)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Young Serif",Georgia,serif;font-weight:400}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;margin:0 0 8px;text-wrap:balance}
+h2{font-size:22px;margin:0 0 4px}
+.top{background:var(--sugar);padding:clamp(24px,4vw,48px) max(5vw,16px) 28px}
+.top p{margin:0;color:var(--mute);max-width:62ch}
+.wrap{max-width:1240px;margin:0 auto}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);gap:32px;padding:28px max(5vw,16px) 64px;max-width:1240px;margin:0 auto}
+.card{border-top:1px solid var(--line);padding:22px 0}
+.card:first-child{border-top:0;padding-top:0}
+.hint{color:var(--mute);font-size:14px;margin:0 0 14px}
+label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+input,select,button{font:inherit;font-size:16px;color:var(--ink)}
+input,select{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--field)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--rasp);outline-offset:2px}
+input[type=number]{text-align:right}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+table{width:100%;border-collapse:collapse}
+th{font-size:13px;font-weight:600;color:var(--mute);text-align:left;padding:0 6px 6px}
+td{padding:4px 6px;vertical-align:middle}
+td.num,th.num{text-align:right;white-space:nowrap}
+.ing td:nth-child(1){width:26%}
+.ing select{min-width:76px;padding-right:4px}.ing td:nth-child(2) input{min-width:84px}
+.ing td:nth-child(6){font-weight:600}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--field);padding:8px 14px;cursor:pointer}
+button.pri{background:var(--rasp);color:var(--rasp-ink);border-color:var(--rasp);font-weight:600}
+button.x{width:44px;padding:0;color:var(--mute)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.tag{position:sticky;top:20px;align-self:start;background:var(--rasp);color:var(--rasp-ink);border-radius:18px;padding:28px 26px 24px;box-shadow:0 18px 40px -18px rgba(120,10,50,.55)}
+.tag::before{content:"";position:absolute;top:14px;left:50%;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--bg);box-shadow:inset 0 2px 3px rgba(0,0,0,.25)}
+.tag .lbl{font-size:14px;opacity:.85;margin-top:10px}
+.big{font-size:clamp(44px,6vw,64px);line-height:1;margin:4px 0 2px;white-space:nowrap}
+.sub{display:flex;justify-content:space-between;gap:12px;border-top:1px dashed rgba(255,255,255,.45);margin-top:16px;padding-top:14px}
+.sub b{font-size:22px;white-space:nowrap}
+.bars{margin-top:18px;display:grid;gap:9px}
+.bar{font-size:14px}
+.bar .t{display:flex;justify-content:space-between;gap:8px}
+.bar .t span:last-child{white-space:nowrap}
+.bar .m{height:8px;background:rgba(255,255,255,.22);border-radius:4px;overflow:hidden;margin-top:3px}
+.bar .m i{display:block;height:100%;background:#fff;border-radius:4px;transition:width .35s}
+.tag button{background:#fff;color:#8c0f38;border-color:#fff;font-weight:600;width:100%;margin-top:18px}
+.note{font-size:13px;opacity:.85;margin-top:10px}
+.saved{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.chip button{border:0;border-radius:0;min-height:40px}
+.empty{color:var(--mute);font-size:14px}
+.check{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--ink);font-size:16px}
+.check input{width:22px;min-height:22px}
+@media(prefers-reduced-motion:reduce){.bar .m i{transition:none}}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.tag{position:relative;top:0;order:-1}}
+@media(max-width:600px){
+ .ing thead{display:none}.ing tr{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}
+ .ing td{padding:0}.ing td:nth-child(1){grid-column:1/-1;width:auto}
+ .ing td::before{content:attr(data-l);display:block;font-size:12px;color:var(--mute)}
+ .ing td:nth-child(6){align-self:center}
+}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+<h1>Was kostet meine Torte?</h1>
+<p>Zutaten, Nebenkosten und deine Zeit eintragen – rechts steht sofort ein fairer Verkaufspreis. Alles wird automatisch in diesem Browser gespeichert.</p>
+</div></header>
+
+<main class="grid">
+<section>
+ <div class="card">
+  <h2>Rezept</h2>
+  <div class="row">
+   <div><label for="name">Name der Torte</label><input id="name" type="text"></div>
+   <div><label for="portions">Stücke / Portionen</label><input id="portions" type="number" min="1" step="1"></div>
+  </div>
+ </div>
+
+ <div class="card">
+  <h2>Zutaten</h2>
+  <p class="hint">Packungspreis und -größe aus dem Einkauf, dazu die Menge, die du wirklich verbrauchst. Beispielpreise sind Richtwerte – bitte mit deinen Einkaufspreisen ersetzen.</p>
+  <table class="ing">
+   <thead><tr><th>Zutat</th><th class="num">Packung €</th><th class="num">Packung Menge</th><th class="num">Verbraucht</th><th>Einheit</th><th class="num">Kosten</th><th></th></tr></thead>
+   <tbody id="ingBody"></tbody>
+  </table>
+  <div class="btns">
+   <button id="addIng" class="pri" type="button">+ Zutat</button>
+   <select id="preset" aria-label="Zutat aus Liste hinzufügen" style="width:auto"></select>
+  </div>
+ </div>
+
+ <div class="card">
+  <h2>Nebenkosten</h2>
+  <div class="row">
+   <div><label for="ovenMin">Backzeit (Minuten)</label><input id="ovenMin" type="number" min="0"></div>
+   <div><label for="ovenKw">Ofenleistung (kW)</label><input id="ovenKw" type="number" min="0" step="0.1"></div>
+   <div><label for="kwh">Strompreis (€/kWh)</label><input id="kwh" type="number" min="0" step="0.01"></div>
+   <div><label for="pack">Verpackung, Karton (€)</label><input id="pack" type="number" min="0" step="0.1"></div>
+   <div><label for="deco">Deko, Topper, Figuren (€)</label><input id="deco" type="number" min="0" step="0.1"></div>
+   <div><label for="misc">Sonstiges, Abnutzung (€)</label><input id="misc" type="number" min="0" step="0.1"></div>
+  </div>
+ </div>
+
+ <div class="card">
+  <h2>Arbeitszeit &amp; Gewinn</h2>
+  <div class="row">
+   <div><label for="hours">Arbeitszeit (Stunden)</label><input id="hours" type="number" min="0" step="0.25"></div>
+   <div><label for="rate">Stundensatz (€)</label><input id="rate" type="number" min="0" step="0.5"></div>
+   <div><label for="margin">Aufschlag auf Kosten (%)</label><input id="margin" type="number" min="0" step="1"></div>
+   <div><label for="vat">USt. (%)</label><input id="vat" type="number" min="0" step="1"></div>
+  </div>
+  <label class="check" for="round"><input id="round" type="checkbox"> Endpreis auf volle 50 Cent aufrunden</label>
+  <p class="hint">Als Hobbybäcker meist 0 % USt. – trag nur etwas ein, wenn du umsatzsteuerpflichtig bist.</p>
+ </div>
+
+ <div class="card">
+  <h2>Gespeicherte Torten</h2>
+  <div class="saved" id="saved"></div>
+  <div class="btns">
+   <button id="save" class="pri" type="button">Torte speichern</button>
+   <button id="new" type="button">Neue Torte</button>
+  </div>
+  <p class="hint" id="msg" aria-live="polite" style="margin-top:10px"></p>
+ </div>
+</section>
+
+<aside class="tag" aria-live="polite">
+ <div class="lbl" id="tName">Torte</div>
+ <div class="lbl">Verkaufspreis</div>
+ <div class="big" id="tTotal">0,00 €</div>
+ <div class="sub">
+  <div><div class="lbl" style="margin:0">pro Stück</div><b id="tPiece">0,00 €</b></div>
+  <div style="text-align:right"><div class="lbl" style="margin:0">Selbstkosten</div><b id="tCost">0,00 €</b></div>
+ </div>
+ <div class="bars" id="bars"></div>
+ <button id="copy" type="button">Kalkulation kopieren</button>
+ <div class="note" id="copyMsg"></div>
+</aside>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const eur=n=>(isFinite(n)?n:0).toLocaleString('de-AT',{style:'currency',currency:'EUR'});
+const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:0};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='tortenrechner-v1';
+
+const PRESETS=[
+ ['Mehl',0.89,1000,'g'],['Zucker',1.29,1000,'g'],['Butter',2.79,250,'g'],['Eier',3.49,10,'Stk'],
+ ['Schlagobers',1.49,250,'ml'],['Mascarpone',1.99,250,'g'],['Topfen',1.29,250,'g'],['Frischkäse',1.79,200,'g'],
+ ['Kuvertüre / Schokolade',2.49,200,'g'],['Kakao',2.99,250,'g'],['Backpulver',0.25,16,'g'],['Vanillezucker',0.25,8,'g'],
+ ['Erdbeeren',3.99,500,'g'],['Gelatine',1.19,20,'g'],['Fondant',4.99,500,'g'],['Milch',1.29,1000,'ml'],['Nüsse gemahlen',2.99,200,'g']
+];
+const blank=()=>({name:'Erdbeer-Sahnetorte',portions:12,ovenMin:35,ovenKw:2.5,kwh:0.3,pack:2.5,deco:3,misc:1,hours:3,rate:12,margin:20,vat:0,round:true,
+ ings:[['Mehl',0.89,1000,150,'g'],['Zucker',1.29,1000,200,'g'],['Eier',3.49,10,4,'Stk'],['Schlagobers',1.49,250,750,'ml'],['Erdbeeren',3.99,500,600,'g'],['Gelatine',1.19,20,10,'g'],['Vanillezucker',0.25,8,16,'g']]
+  .map(([n,p,a,u,e])=>({n,p,a,u,e}))});
+
+let store={cur:blank(),saved:{}};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.cur)store=s}catch(e){}
+let st=store.cur;
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}};
+
+const FIELDS=['name','portions','ovenMin','ovenKw','kwh','pack','deco','misc','hours','rate','margin','vat'];
+
+$('preset').innerHTML='<option value="">Aus Liste wählen …</option>'+PRESETS.map((p,i)=>`<option value="${i}">${esc(p[0])}</option>`).join('');
+
+function ingCost(i){return i.a>0?num(i.p)/num(i.a)*num(i.u):0}
+
+function renderIngs(){
+ $('ingBody').innerHTML=st.ings.map((i,k)=>`<tr data-k="${k}">
+  <td data-l="Zutat"><input aria-label="Zutat" data-f="n" type="text" value="${esc(i.n)}"></td>
+  <td data-l="Packung €"><input aria-label="Packungspreis" data-f="p" type="number" min="0" step="0.01" value="${esc(i.p)}"></td>
+  <td data-l="Packung Menge"><input aria-label="Packungsmenge" data-f="a" type="number" min="0" value="${esc(i.a)}"></td>
+  <td data-l="Verbraucht"><input aria-label="Verbrauchte Menge" data-f="u" type="number" min="0" value="${esc(i.u)}"></td>
+  <td data-l="Einheit"><select aria-label="Einheit" data-f="e">${['g','ml','Stk'].map(e=>`<option${e===i.e?' selected':''}>${e}</option>`).join('')}</select></td>
+  <td class="num" data-l="Kosten">${eur(ingCost(i))}</td>
+  <td><button class="x" type="button" data-del="${k}" aria-label="Zutat entfernen">✕</button></td></tr>`).join('')
+  || `<tr><td colspan="7" class="empty">Noch keine Zutaten – füge oben welche hinzu.</td></tr>`;
+}
+
+function renderFields(){
+ FIELDS.forEach(f=>$(f).value=st[f]??'');
+ $('round').checked=!!st.round;
+}
+
+function calc(){
+ const ing=st.ings.reduce((s,i)=>s+ingCost(i),0);
+ const energy=num(st.ovenMin)/60*num(st.ovenKw)*num(st.kwh);
+ const extra=energy+num(st.pack)+num(st.deco)+num(st.misc);
+ const labor=num(st.hours)*num(st.rate);
+ const cost=ing+extra+labor;
+ const profit=cost*num(st.margin)/100;
+ const net=cost+profit;
+ const vat=net*num(st.vat)/100;
+ let total=net+vat;
+ if(st.round)total=Math.ceil(total*2-1e-9)/2;
+ const roundAdd=total-(net+vat);
+ const por=Math.max(1,Math.round(num(st.portions))||1);
+ return {ing,energy,extra,labor,cost,profit,vat,total,roundAdd,piece:total/por,por};
+}
+
+function renderTag(){
+ const c=calc();
+ $('tName').textContent=st.name||'Torte';
+ $('tTotal').textContent=eur(c.total);
+ $('tPiece').textContent=eur(c.piece);
+ $('tCost').textContent=eur(c.cost);
+ const parts=[['Zutaten',c.ing],['Nebenkosten (inkl. Strom '+eur(c.energy)+')',c.extra],['Arbeitszeit',c.labor],['Gewinn',c.profit+c.roundAdd]];
+ if(c.vat>0)parts.push(['Umsatzsteuer',c.vat]);
+ $('bars').innerHTML=parts.map(([l,v])=>{const p=c.total>0?Math.max(0,v/c.total*100):0;
+  return `<div class="bar"><div class="t"><span>${esc(l)}</span><span>${eur(v)}</span></div><div class="m"><i style="width:${p.toFixed(1)}%"></i></div></div>`}).join('');
+ // Kosten-Spalte live aktualisieren
+ document.querySelectorAll('#ingBody tr[data-k]').forEach(tr=>{tr.cells[5].textContent=eur(ingCost(st.ings[+tr.dataset.k]))});
+ persist();
+}
+
+function renderSaved(){
+ const names=Object.keys(store.saved).sort((a,b)=>a.localeCompare(b,'de'));
+ $('saved').innerHTML=names.length?names.map(n=>`<span class="chip"><button type="button" data-load="${esc(n)}">${esc(n)}</button><button class="x" type="button" data-rm="${esc(n)}" aria-label="${esc(n)} löschen">✕</button></span>`).join('')
+  :'<span class="empty">Noch nichts gespeichert. Speichere eine Torte, um sie später wieder zu laden.</span>';
+}
+
+function msg(t){$('msg').textContent=t;clearTimeout(msg.t);msg.t=setTimeout(()=>$('msg').textContent='',3500)}
+function all(){renderFields();renderIngs();renderTag();renderSaved()}
+
+FIELDS.forEach(f=>$(f).addEventListener('input',e=>{st[f]=f==='name'?e.target.value:e.target.value;renderTag()}));
+$('round').addEventListener('change',e=>{st.round=e.target.checked;renderTag()});
+
+$('ingBody').addEventListener('input',e=>{const tr=e.target.closest('tr[data-k]');const f=e.target.dataset.f;if(!tr||!f)return;
+ st.ings[+tr.dataset.k][f]=e.target.value;renderTag()});
+$('ingBody').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;st.ings.splice(+b.dataset.del,1);renderIngs();renderTag()});
+$('addIng').addEventListener('click',()=>{st.ings.push({n:'',p:'',a:'',u:'',e:'g'});renderIngs();renderTag();
+ const r=$('ingBody').querySelectorAll('tr[data-k]');r[r.length-1]?.querySelector('input')?.focus()});
+$('preset').addEventListener('change',e=>{const p=PRESETS[e.target.value];if(!p)return;
+ st.ings.push({n:p[0],p:p[1],a:p[2],u:'',e:p[3]});e.target.value='';renderIngs();renderTag();
+ const r=$('ingBody').querySelectorAll('tr[data-k]');r[r.length-1]?.querySelector('[data-f=u]')?.focus()});
+
+$('save').addEventListener('click',()=>{const n=(st.name||'').trim()||'Torte';st.name=n;
+ store.saved[n]=JSON.parse(JSON.stringify(st));persist();renderSaved();renderTag();msg(`„${n}" gespeichert.`)});
+$('new').addEventListener('click',()=>{st=store.cur={...blank(),name:'Neue Torte',ings:[]};all();msg('Neue Torte angelegt.')});
+$('saved').addEventListener('click',e=>{
+ const l=e.target.closest('[data-load]'),r=e.target.closest('[data-rm]');
+ if(l){const s=store.saved[l.dataset.load];if(s){st=store.cur=JSON.parse(JSON.stringify(s));all();msg(`„${s.name}" geladen.`)}}
+ if(r){const n=r.dataset.rm;delete store.saved[n];persist();renderSaved();msg(`„${n}" gelöscht.`)}
+});
+
+$('copy').addEventListener('click',async()=>{const c=calc();
+ const lines=[`Kalkulation: ${st.name||'Torte'} (${c.por} Stück)`,'',
+  ...st.ings.filter(i=>i.n||ingCost(i)).map(i=>`  ${i.n||'Zutat'}: ${num(i.u)} ${i.e} = ${eur(ingCost(i))}`),
+  `Zutaten gesamt: ${eur(c.ing)}`,`Nebenkosten (inkl. Strom ${eur(c.energy)}): ${eur(c.extra)}`,
+  `Arbeitszeit (${num(st.hours)} h × ${eur(num(st.rate))}): ${eur(c.labor)}`,`Selbstkosten: ${eur(c.cost)}`,
+  `Gewinn/Aufschlag: ${eur(c.profit+c.roundAdd)}`,...(c.vat>0?[`USt. ${num(st.vat)} %: ${eur(c.vat)}`]:[]),'',
+  `Verkaufspreis: ${eur(c.total)}  (${eur(c.piece)} pro Stück)`];
+ try{await navigator.clipboard.writeText(lines.join('\n'));$('copyMsg').textContent='In die Zwischenablage kopiert.'}
+ catch(e){$('copyMsg').textContent='Kopieren wurde vom Browser blockiert.'}
+ setTimeout(()=>$('copyMsg').textContent='',3500)});
+
+all();
+}
+</script>
+</body>
+</html>
