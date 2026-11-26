@@ -1,0 +1,50 @@
+# CLAUDE.md
+
+Hinweise für die Arbeit an diesem Repository.
+
+## Projekt
+
+Tortenrechner: eine reine Client-App (Vite + React 19 + TypeScript), veröffentlicht auf GitHub Pages unter https://stephangether.github.io/cake-calc/. Kein Backend – alle Daten liegen im `localStorage` des Browsers. Die gesamte Oberfläche und alle Texte sind **Deutsch (Österreich)**: „Schlagobers“, „Topfen“, „Staubzucker“, Zahlen und Preise im Format `de-AT`.
+
+## Befehle
+
+```bash
+npm run dev        # Entwicklungsserver
+npm run check      # Lint + Typprüfung + Tests – muss vor jedem Commit grün sein
+npm test           # nur Tests
+npm run build      # Produktions-Build
+```
+
+## Architektur
+
+- `src/domain/` enthält die **gesamte Geschäftslogik als reines TypeScript ohne React**. Neue Berechnungen, Regeln und Datenänderungen gehören hierher und bekommen einen Unit-Test daneben (`*.test.ts`).
+- `src/domain/actions.ts`: Zustandsänderungen sind Funktionen, die einen *Entwurf* direkt verändern. Komponenten rufen sie über `update(d => action(d, …))` aus `useStore()` auf; der Store klont den Zustand vorher (`structuredClone`).
+  - `update(fn, { markDirty: false })` für reine Auswahl- oder Ansichtsänderungen, damit kein „ungesichert“-Hinweis erscheint.
+  - Updater können im StrictMode doppelt laufen. Werden darin IDs erzeugt, die die Komponente danach braucht, die ID **vorher** mit `createId()` erzeugen und übergeben (siehe `addIngredient`).
+- `src/pages/` und `src/components/` enthalten nur Darstellung und Verdrahtung, keine Rechenlogik.
+- Routing über `HashRouter` (`#/torte`, `#/rezepte`, `#/zutaten`, `#/sichern`). Das ist nötig für GitHub Pages, bitte nicht auf `BrowserRouter` umstellen.
+- `vite.config.ts` nutzt `base: './'`. Assets aus `public/` daher über `import.meta.env.BASE_URL` referenzieren, nicht mit führendem `/`.
+
+## Datenmodell & Kompatibilität – wichtig
+
+- Gespeicherte Daten und Sicherungsdateien sind Nutzerdaten, die nicht verloren gehen dürfen.
+- Bei jeder Änderung an `src/domain/types.ts` muss `src/domain/normalize.ts` alte Daten weiterhin lesen können. Neue Felder bekommen einen Standardwert, umbenannte Felder lesen den alten Schlüssel als Fallback (Muster: `pick(o, 'neuerName', 'alterName')`).
+- Bei einer inkompatiblen Formatänderung `STORAGE_KEY` (`storage.ts`) und `BACKUP_VERSION` (`backup.ts`) erhöhen, die alte Version in `LEGACY_KEYS` aufnehmen und einen Migrationstest ergänzen. Alte Schlüssel nie löschen.
+- Grundgröße der Rezepte: Standard Ø 26 cm × 7 cm (`DEFAULT_SIZE` in `geometry.ts`). Rezepte werden nach Volumen oder nach sichtbarer Oberfläche (ohne Boden) skaliert.
+
+## Tests
+
+- Vitest mit jsdom. Domänentests liegen in `src/domain/*.test.ts`, UI-Tests in `src/App.test.tsx` (Testing Library, über Rollen und Labels abfragen).
+- Intl-Ausgaben enthalten je nach ICU-Version Punkt oder geschütztes Leerzeichen als Tausendertrennzeichen. Formatierte Beträge in Tests deshalb normalisieren oder per Regex vergleichen.
+- `window.confirm`, Zwischenablage und `URL.createObjectURL` in UI-Tests mit `vi.spyOn` mocken.
+
+## Design
+
+- Farben als CSS-Variablen in `src/styles.css`: Himbeere `--rasp`, Zuckerrosa `--sugar`. Schriften: Young Serif für Überschriften, Figtree für Text. Hell- und Dunkelmodus über `light-dark()`.
+- Die Tabbar sitzt auf dem Desktop im Kopfbereich und ab 760 px Breite fest am unteren Rand.
+- Das Logo liegt in `public/logo.svg`, die vereinfachte Variante für kleine Größen in `public/favicon.svg`. Die PNG-Icons (`apple-touch-icon.png`, `icon-*.png`) sind daraus gerendert und müssen bei Logo-Änderungen neu erzeugt werden.
+- Bedienelemente sind mindestens 44 px hoch, und jedes Feld hat ein Label.
+
+## Deployment
+
+Ein Push auf `main` startet `.github/workflows/ci.yml`: Lint, Typen, Tests mit Abdeckung, Build und dann Deployment auf Pages. Nicht manuell nach `gh-pages` pushen.
