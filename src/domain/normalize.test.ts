@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { InvalidDataError, migrateV1, normalizeData, normalizeState, toAppData } from './normalize'
+import { defaultPieceWeight, InvalidDataError, migrateV1, normalizeData, normalizeState, toAppData } from './normalize'
 import { calculateCake } from './pricing'
 
 /** Daten im Format der Einzeldatei-Version (v2, Kurzschlüssel) */
@@ -19,8 +19,10 @@ const v2 = {
 describe('normalizeData', () => {
   it('übersetzt das v2-Format mit Kurzschlüsseln', () => {
     const d = normalizeData(v2)
-    expect(d.ingredients[0]).toEqual({ id: 'i1', name: 'Mehl', packPrice: 0.89, packAmount: 1000, unit: 'g' })
-    expect(d.recipes[0]).toMatchObject({ category: 'Boden', diameter: 26, height: 7, scaling: 'volume', note: 'x' })
+    expect(d.ingredients[0]).toEqual({ id: 'i1', name: 'Mehl', packPrice: 0.89, packAmount: 1000, unit: 'g', pieceWeight: 0 })
+    expect(d.ingredients[1].pieceWeight).toBe(60) // Eier bekommen ein Standardgewicht
+    expect(d.recipes[0]).toMatchObject({ category: 'Boden', diameter: 26, height: 7, scaling: 'volume', note: 'x', instructions: '', ovenTemperature: 0, bakeMinutes: 0, maxBatchMass: 0 })
+    expect(d.settings).toEqual({ maxBatchMass: 2500 })
     expect(d.recipes[0].items).toEqual([{ ingredientId: 'i1', amount: 180 }, { ingredientId: 'i2', amount: 6 }])
     expect(d.recipes[1].scaling).toBe('surface')
     expect(d.cakes[0]).toMatchObject({ portions: 12, ovenMinutes: 35, kwhPrice: 0.3, packaging: 2.5, decoration: 3, laborHours: 3, hourlyRate: 12, marginPercent: 20, roundToHalf: false })
@@ -48,17 +50,13 @@ describe('normalizeData', () => {
 })
 
 describe('normalizeState', () => {
-  it('übernimmt Auswahl und Sicherungsstatus aus v2', () => {
-    const s = normalizeState(v2)
-    expect(s).toMatchObject({ currentCakeId: 'c1', currentRecipeId: 'r2', lastExport: '2026-11-01T10:00:00.000Z', dirty: true })
+  it('übernimmt den Sicherungsstatus aus v2', () => {
+    expect(normalizeState(v2)).toMatchObject({ lastExport: '2026-11-01T10:00:00.000Z', dirty: true })
   })
 
-  it('legt immer mindestens eine Torte an und korrigiert ungültige Auswahl', () => {
-    const s = normalizeState({ cakes: [], recipes: [], ingredients: [], currentCakeId: 'weg', currentRecipeId: 'weg' })
-    expect(s.cakes).toHaveLength(1)
-    expect(s.currentCakeId).toBe(s.cakes[0].id)
-    expect(s.currentRecipeId).toBeNull()
-    expect(s.lastExport).toBeNull()
+  it('kommt mit leeren Daten zurecht', () => {
+    const s = normalizeState({})
+    expect(s).toMatchObject({ cakes: [], recipes: [], ingredients: [], lastExport: null, dirty: false, settings: { maxBatchMass: 2500 } })
   })
 })
 
@@ -108,5 +106,18 @@ describe('toAppData', () => {
 
   it.each([null, 42, 'text', [], { foo: 1 }, { ingredients: [] }])('lehnt %j ab', (raw) => {
     expect(() => toAppData(raw)).toThrow(InvalidDataError)
+  })
+})
+
+describe('defaultPieceWeight', () => {
+  it.each([
+    ['Eier', 'Stk', 60],
+    ['Ei', 'Stk', 60],
+    ['eier (Größe M)', 'Stk', 60],
+    ['Eiweiß', 'Stk', 0],
+    ['Eier', 'g', 0],
+    ['Zitrone', 'Stk', 0],
+  ] as const)('%s (%s) → %d g', (name, unit, expected) => {
+    expect(defaultPieceWeight(name, unit)).toBe(expected)
   })
 })

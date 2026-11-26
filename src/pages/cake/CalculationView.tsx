@@ -1,13 +1,15 @@
 import { useMemo } from 'react'
+import { useNavigate } from 'react-router'
 import { Field } from '../../components/Field'
 import { NumberInput } from '../../components/NumberInput'
 import { PriceTag } from '../../components/PriceTag'
-import { addTier, createCake, deleteCake, duplicateCake, findCake } from '../../domain/actions'
+import { addTier, deleteCake, duplicateCake, findCake } from '../../domain/actions'
+import { createId } from '../../domain/factories'
 import { formatAmount, formatEuro, formatNumber } from '../../domain/format'
 import { calculateCake } from '../../domain/pricing'
 import { cakeSummary } from '../../domain/summary'
 import type { Cake, CakeNumberField } from '../../domain/types'
-import { useCurrentCake, useStore } from '../../state/useStore'
+import { useStore } from '../../state/useStore'
 import { TierCard } from './TierCard'
 
 const COST_FIELDS: [CakeNumberField, string][] = [
@@ -25,11 +27,21 @@ const PROFIT_FIELDS: [CakeNumberField, string][] = [
   ['vatPercent', 'USt. (%)'],
 ]
 
-export function CakePage() {
+export function CalculationView({ cake }: { cake: Cake }) {
   const { state, update } = useStore()
-  const cake = useCurrentCake()
+  const navigate = useNavigate()
   const calc = useMemo(() => calculateCake(cake, state), [cake, state])
-  const sortedCakes = useMemo(() => [...state.cakes].sort((a, b) => a.name.localeCompare(b.name, 'de')), [state.cakes])
+
+  const duplicate = () => {
+    const id = createId()
+    update((d) => { duplicateCake(d, cake.id, id) })
+    navigate(`/torte/${id}`)
+  }
+  const remove = () => {
+    if (!window.confirm(`„${cake.name || 'Ohne Namen'}" wirklich löschen?`)) return
+    navigate('/torte', { replace: true })
+    update((d) => deleteCake(d, cake.id))
+  }
 
   const edit = (fn: (c: Cake) => void) =>
     update((d) => {
@@ -47,23 +59,7 @@ export function CakePage() {
       <div>
         <section className="card">
           <h2>Torte</h2>
-          <Field label="Gespeicherte Torten">
-            {(id) => (
-              <select id={id} value={cake.id}
-                onChange={(e) => update((d) => { d.currentCakeId = e.target.value }, { markDirty: false })}>
-                {sortedCakes.map((c) => <option key={c.id} value={c.id}>{c.name || 'Ohne Namen'}</option>)}
-              </select>
-            )}
-          </Field>
-          <div className="btns">
-            <button className="pri" type="button" onClick={() => update(createCake)}>+ Neue Torte</button>
-            <button type="button" onClick={() => update((d) => duplicateCake(d, cake.id))}>Duplizieren</button>
-            <button className="danger" type="button"
-              onClick={() => window.confirm(`„${cake.name || 'Ohne Namen'}" wirklich löschen?`) && update((d) => deleteCake(d, cake.id))}>
-              Löschen
-            </button>
-          </div>
-          <div className="row spaced">
+          <div className="row">
             <Field label="Name der Torte">
               {(id) => <input id={id} type="text" value={cake.name} onChange={(e) => edit((c) => { c.name = e.target.value })} />}
             </Field>
@@ -134,6 +130,14 @@ export function CakePage() {
             Endpreis auf volle 50 Cent aufrunden
           </label>
           <p className="hint">Als Hobbybäcker meist 0 % USt. – trag nur etwas ein, wenn du umsatzsteuerpflichtig bist.</p>
+        </section>
+
+        <section className="card">
+          <h2>Torte verwalten</h2>
+          <div className="btns">
+            <button type="button" onClick={duplicate}>Duplizieren</button>
+            <button className="danger" type="button" onClick={remove}>Torte löschen</button>
+          </div>
         </section>
       </div>
 

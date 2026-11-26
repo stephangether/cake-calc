@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { newCake, newIngredient, newRecipe, newTier } from './factories'
 import { roundShape } from './geometry'
-import { calculateCake, indexById, ingredientCost, recipeCost, roundUpToHalf, scaleFactor, unitPrice } from './pricing'
+import { calculateCake, indexById, ingredientCost, recipeCost, roundUpToHalf, scaleFactor, unitPrice, usedAmount, wholePieces } from './pricing'
 import { createSeedData } from './seed'
 import type { AppData, Cake } from './types'
 
@@ -24,7 +24,7 @@ const bareCake = (patch: Partial<Cake> = {}): Cake => ({
   ovenMinutes: 0, packaging: 0, decoration: 0, misc: 0, laborHours: 0, marginPercent: 0, vatPercent: 0, roundToHalf: false,
   ...patch,
 })
-const data: AppData = { ingredients: [flour, eggs, fondant], recipes: [sponge, cover], cakes: [] }
+const data: AppData = { ingredients: [flour, eggs, fondant], recipes: [sponge, cover], cakes: [], settings: { maxBatchMass: 2500 } }
 
 describe('ingredientCost', () => {
   it('rechnet anteilig vom Packungspreis', () => {
@@ -163,5 +163,30 @@ describe('unitPrice', () => {
     expect(plain(unitPrice({ ...flour, unit: 'ml' }))).toBe('€ 1,00 / l')
     expect(plain(unitPrice(eggs))).toBe('€ 0,30 / Stk')
     expect(unitPrice({ ...flour, packAmount: 0 })).toBe('–')
+  })
+})
+
+describe('ganze Stück', () => {
+  it.each([
+    [7.8, 8],
+    [7.4, 7],
+    [7.5, 8],
+    [0.3, 1],
+    [0, 0],
+    [-1, 0],
+  ])('wholePieces(%d) → %d', (input, expected) => expect(wholePieces(input)).toBe(expected))
+
+  it('rundet nur Stückzutaten', () => {
+    expect(usedAmount(eggs, 4.3)).toBe(4)
+    expect(usedAmount(flour, 4.3)).toBe(4.3)
+  })
+
+  it('rechnet Eier im Zutatenbedarf und bei den Kosten in ganzen Stück', () => {
+    // 5 Eier × Faktor 1,43 (Ø 26 cm, 10 cm hoch) = 7,14 → 7 Eier
+    const cake = bareCake({ tiers: [newTier(26, 10, [sponge.id])] })
+    const r = calculateCake(cake, data)
+    const need = r.needs.find((n) => n.ingredient.id === eggs.id)!
+    expect(need.amount).toBe(7)
+    expect(need.cost).toBeCloseTo(2.1)
   })
 })

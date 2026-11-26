@@ -17,6 +17,8 @@ export interface Ingredient {
   /** Inhalt einer Packung in `unit` */
   packAmount: number
   unit: Unit
+  /** Gewicht eines Stücks in g (nur für Einheit „Stk“) – für die Teigmenge im Backplan */
+  pieceWeight: number
 }
 
 export interface RecipeItem {
@@ -34,6 +36,14 @@ export interface Recipe {
   height: number
   scaling: Scaling
   note: string
+  /** Zubereitung, ein Schritt pro Zeile */
+  instructions: string
+  /** Ofentemperatur in °C, 0 = wird nicht gebacken */
+  ovenTemperature: number
+  /** Backzeit in Minuten bei Grundgröße */
+  bakeMinutes: number
+  /** Max. Teig/Masse pro Rührgang in g, 0 = Einstellung aus `Settings` */
+  maxBatchMass: number
   items: RecipeItem[]
 }
 
@@ -75,15 +85,19 @@ export type CakeNumberField = {
   [K in keyof Cake]: Cake[K] extends number ? K : never
 }[keyof Cake]
 
+export interface Settings {
+  /** Fassungsvermögen der Rührschüssel: max. Teig/Masse pro Rührgang in g */
+  maxBatchMass: number
+}
+
 export interface AppData {
   ingredients: Ingredient[]
   recipes: Recipe[]
   cakes: Cake[]
+  settings: Settings
 }
 
 export interface AppState extends AppData {
-  currentCakeId: string
-  currentRecipeId: string | null
   /** ISO-Zeitpunkt der letzten exportierten Sicherung */
   lastExport: string | null
   /** Änderungen seit der letzten Sicherung */

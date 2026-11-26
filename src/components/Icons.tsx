@@ -37,3 +37,24 @@ export const SaveIcon = () => (
     <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" />
   </svg>
 )
+
+export const ChevronLeftIcon = () => (
+  <svg {...base} strokeWidth={2.4}>
+    <path d="M15 5l-7 7 7 7" />
+  </svg>
+)
+
+export const PrinterIcon = () => (
+  <svg {...base}>
+    <path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2" />
+    <path d="M7 14h10v6H7z" />
+  </svg>
+)
+
+export const OvenIcon = () => (
+  <svg {...base}>
+    <rect x="3.5" y="4" width="17" height="16" rx="2" />
+    <path d="M3.5 8.5h17M7 6.3h.01M10 6.3h.01" />
+    <rect x="7" y="11.5" width="10" height="5.5" rx="1" />
+  </svg>
+)

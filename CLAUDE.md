@@ -22,7 +22,12 @@ npm run build      # Produktions-Build
   - `update(fn, { markDirty: false })` für reine Auswahl- oder Ansichtsänderungen, damit kein „ungesichert“-Hinweis erscheint.
   - Updater können im StrictMode doppelt laufen. Werden darin IDs erzeugt, die die Komponente danach braucht, die ID **vorher** mit `createId()` erzeugen und übergeben (siehe `addIngredient`).
 - `src/pages/` und `src/components/` enthalten nur Darstellung und Verdrahtung, keine Rechenlogik.
-- Routing über `HashRouter` (`#/torte`, `#/rezepte`, `#/zutaten`, `#/sichern`). Das ist nötig für GitHub Pages, bitte nicht auf `BrowserRouter` umstellen.
+- Routing über `HashRouter`. Das ist nötig für GitHub Pages, bitte nicht auf `BrowserRouter` umstellen. Die Auswahl steckt in der URL, nicht im Zustand:
+  - `#/torte`: Übersicht
+  - `#/torte/:id`: Kalkulation, `#/torte/:id/backplan`: Backplan
+  - `#/rezepte/:id?`: Grundrezepte (iPad: Liste und Rezept nebeneinander, iPhone: erst die Liste, dann das Rezept)
+  - `#/zutaten`, `#/sichern`
+- Muster für Navigation nach dem Anlegen: die ID mit `createId()` erzeugen, `update((d) => createX(d, id))` aufrufen, dann `navigate(...)`.
 - `vite.config.ts` nutzt `base: './'`. Assets aus `public/` daher über `import.meta.env.BASE_URL` referenzieren, nicht mit führendem `/`.
 
 ## Datenmodell & Kompatibilität – wichtig
@@ -31,6 +36,9 @@ npm run build      # Produktions-Build
 - Bei jeder Änderung an `src/domain/types.ts` muss `src/domain/normalize.ts` alte Daten weiterhin lesen können. Neue Felder bekommen einen Standardwert, umbenannte Felder lesen den alten Schlüssel als Fallback (Muster: `pick(o, 'neuerName', 'alterName')`).
 - Bei einer inkompatiblen Formatänderung `STORAGE_KEY` (`storage.ts`) und `BACKUP_VERSION` (`backup.ts`) erhöhen, die alte Version in `LEGACY_KEYS` aufnehmen und einen Migrationstest ergänzen. Alte Schlüssel nie löschen.
 - Grundgröße der Rezepte: Standard Ø 26 cm × 7 cm (`DEFAULT_SIZE` in `geometry.ts`). Rezepte werden nach Volumen oder nach sichtbarer Oberfläche (ohne Boden) skaliert.
+- Stückzutaten (`unit: 'Stk'`, z. B. Eier) werden **immer auf ganze Stück** gerundet (`usedAmount` / `wholePieces` in `pricing.ts`). Das gilt pro Stock bei Kosten und Bedarf und im Backplan zusätzlich pro Rührgang. Nie gebrochene Stückzahlen anzeigen.
+- Backplan (`plan.ts`): Rezepte der Kategorie „Boden“ werden pro Stock einzeln geplant, alle anderen für die ganze Torte zusammengefasst. Rührgänge ergeben sich aus der Teigmenge in g (ml ≈ g, Stück × `pieceWeight`) geteilt durch `recipe.maxBatchMass` bzw. `settings.maxBatchMass`.
+- `settings` gehören zum Gerät: Beim Zusammenführen einer Sicherung bleiben die eigenen erhalten, „Alles ersetzen“ übernimmt die aus der Datei.
 
 ## Tests
 

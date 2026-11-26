@@ -9,35 +9,38 @@ import { createSeedData } from './seed'
 import type { AppState } from './types'
 
 let s: AppState
-const cake = () => s.cakes.find((c) => c.id === s.currentCakeId)!
+let cakeId: string
+const cake = () => s.cakes.find((c) => c.id === cakeId)!
 beforeEach(() => {
   s = normalizeState({ ...createSeedData() })
+  cakeId = s.cakes[0].id
 })
 
 describe('Torten', () => {
-  it('legt eine neue Torte an und wählt sie aus', () => {
-    createCake(s)
+  it('legt eine neue Torte mit vorgegebener ID an', () => {
+    expect(createCake(s, 'neu')).toBe('neu')
     expect(s.cakes).toHaveLength(3)
-    expect(cake().name).toBe('Neue Torte')
+    expect(s.cakes.at(-1)).toMatchObject({ id: 'neu', name: 'Neue Torte' })
   })
 
   it('dupliziert eine Torte mit neuen IDs', () => {
     const original = cake()
-    duplicateCake(s, original.id)
-    const copy = cake()
+    expect(duplicateCake(s, original.id, 'kopie')).toBe('kopie')
+    const copy = s.cakes.find((c) => c.id === 'kopie')!
     expect(copy.id).not.toBe(original.id)
     expect(copy.name).toBe(`${original.name} (Kopie)`)
     expect(copy.tiers[0].id).not.toBe(original.tiers[0].id)
     expect(copy.tiers[0].parts).toEqual(original.tiers[0].parts)
   })
 
-  it('wählt nach dem Löschen eine andere Torte und legt bei Bedarf eine neue an', () => {
+  it('löscht Torten – auch die letzte', () => {
     deleteCake(s, s.cakes[0].id)
-    expect(s.cakes).toHaveLength(1)
-    expect(s.currentCakeId).toBe(s.cakes[0].id)
     deleteCake(s, s.cakes[0].id)
-    expect(s.cakes).toHaveLength(1)
-    expect(s.cakes[0].name).toBe('Neue Torte')
+    expect(s.cakes).toHaveLength(0)
+  })
+
+  it('ignoriert unbekannte IDs beim Duplizieren', () => {
+    expect(duplicateCake(s, 'gibt-es-nicht')).toBeNull()
   })
 })
 
@@ -90,11 +93,11 @@ describe('Stockwerke', () => {
 
 describe('Grundrezepte', () => {
   it('legt neue an und dupliziert', () => {
-    createRecipe(s)
-    expect(s.recipes.find((r) => r.id === s.currentRecipeId)).toMatchObject({ name: 'Neues Grundrezept', diameter: 26, height: 7 })
+    createRecipe(s, 'neu')
+    expect(s.recipes.find((r) => r.id === 'neu')).toMatchObject({ name: 'Neues Grundrezept', diameter: 26, height: 7, instructions: '' })
     const original = s.recipes[0]
-    duplicateRecipe(s, original.id)
-    expect(s.recipes.find((r) => r.id === s.currentRecipeId)).toMatchObject({ name: `${original.name} (Kopie)`, items: original.items })
+    duplicateRecipe(s, original.id, 'kopie')
+    expect(s.recipes.find((r) => r.id === 'kopie')).toMatchObject({ name: `${original.name} (Kopie)`, items: original.items, instructions: original.instructions })
   })
 
   it('entfernt ein gelöschtes Rezept aus allen Torten', () => {
@@ -103,7 +106,6 @@ describe('Grundrezepte', () => {
     deleteRecipe(s, recipe.id)
     expect(s.recipes.some((r) => r.id === recipe.id)).toBe(false)
     expect(recipeUsage(s, recipe.id)).toHaveLength(0)
-    expect(s.currentRecipeId).toBe(s.recipes[0].id)
   })
 })
 
@@ -123,17 +125,17 @@ describe('Zutaten', () => {
 })
 
 describe('Sicherung', () => {
-  it('ersetzt alle Daten und korrigiert die Auswahl', () => {
-    const other = createSeedData()
+  it('ersetzt alle Daten inklusive Einstellungen', () => {
+    const other = { ...createSeedData(), settings: { maxBatchMass: 999 } }
     replaceData(s, other)
     expect(s.cakes).toEqual(other.cakes)
-    expect(s.currentCakeId).toBe(other.cakes[0].id)
-    expect(s.currentRecipeId).toBe(other.recipes[0].id)
+    expect(s.settings.maxBatchMass).toBe(999)
   })
 
-  it('führt zusammen, ohne die Auswahl zu verlieren', () => {
-    const current = s.currentCakeId
-    mergeIntoState(s, createSeedData())
-    expect(s.currentCakeId).toBe(current)
+  it('behält beim Zusammenführen die eigenen Einstellungen', () => {
+    s.settings.maxBatchMass = 1800
+    mergeIntoState(s, { ...createSeedData(), settings: { maxBatchMass: 999 } })
+    expect(s.settings.maxBatchMass).toBe(1800)
+    expect(s.cakes.find((c) => c.id === cakeId)).toBeTruthy()
   })
 })

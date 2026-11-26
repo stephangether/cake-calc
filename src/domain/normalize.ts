@@ -6,7 +6,7 @@
  *  - v2: Einzeldatei-Version mit Kurzschlüsseln (n, p, a, e, rid, pct …)
  *  - v1: allererste Version (ein Rezept direkt in der Torte)
  */
-import { newCake, newTier, createId } from './factories'
+import { DEFAULT_SETTINGS, newCake, newTier, createId } from './factories'
 import { parseNumber } from './format'
 import { createSeedData } from './seed'
 import {
@@ -19,6 +19,7 @@ import {
   type Category,
   type Ingredient,
   type Recipe,
+  type Settings,
   type Tier,
   type Unit,
 } from './types'
@@ -44,13 +45,19 @@ const id = (v: unknown) => (v === undefined ? createId() : String(v))
 const unit = (v: unknown): Unit => (UNITS.includes(v as Unit) ? (v as Unit) : 'g')
 const category = (v: unknown): Category => (CATEGORIES.includes(v as Category) ? (v as Category) : 'Sonstiges')
 
+/** Ältere Daten kennen kein Stückgewicht – für Eier ist 60 g ein guter Richtwert. */
+export const defaultPieceWeight = (name: string, u: Unit) => (u === 'Stk' && /^(ei|eier)\b/i.test(name.trim()) ? 60 : 0)
+
 function normalizeIngredient(o: Raw): Ingredient {
+  const name = str(pick(o, 'name', 'n'))
+  const u = unit(pick(o, 'unit', 'e'))
   return {
     id: id(o.id),
-    name: str(pick(o, 'name', 'n')),
+    name,
     packPrice: num(pick(o, 'packPrice', 'p'), 0),
     packAmount: num(pick(o, 'packAmount', 'a'), 0),
-    unit: unit(pick(o, 'unit', 'e')),
+    unit: u,
+    pieceWeight: num(pick(o, 'pieceWeight'), defaultPieceWeight(name, u)),
   }
 }
 
@@ -64,6 +71,10 @@ function normalizeRecipe(o: Raw): Recipe {
     height: num(pick(o, 'height', 'h'), 7),
     scaling: scaling === 'surface' || scaling === 'surf' ? 'surface' : 'volume',
     note: str(o.note),
+    instructions: str(o.instructions),
+    ovenTemperature: num(pick(o, 'ovenTemperature'), 0),
+    bakeMinutes: num(pick(o, 'bakeMinutes'), 0),
+    maxBatchMass: num(pick(o, 'maxBatchMass'), 0),
     items: records(o.items).map((it) => ({
       ingredientId: str(pick(it, 'ingredientId', 'ing')),
       amount: num(pick(it, 'amount', 'u'), 0),
@@ -116,11 +127,17 @@ function normalizeCake(o: Raw): Cake {
   return cake
 }
 
+function normalizeSettings(v: unknown): Settings {
+  const o = isRecord(v) ? v : {}
+  return { maxBatchMass: num(pick(o, 'maxBatchMass'), DEFAULT_SETTINGS.maxBatchMass) }
+}
+
 export function normalizeData(raw: Raw): AppData {
   return {
     ingredients: records(raw.ingredients).map(normalizeIngredient),
     recipes: records(raw.recipes).map(normalizeRecipe),
     cakes: records(raw.cakes).map(normalizeCake),
+    settings: normalizeSettings(raw.settings),
   }
 }
 
@@ -152,7 +169,7 @@ export function migrateV1(raw: Raw): AppData {
         const u = unit(i.e)
         let ingredient = data.ingredients.find((x) => x.name.toLowerCase() === name.toLowerCase() && x.unit === u)
         if (!ingredient) {
-          ingredient = { id: createId(), name, packPrice: num(i.p, 0), packAmount: num(i.a, 0), unit: u }
+          ingredient = { id: createId(), name, packPrice: num(i.p, 0), packAmount: num(i.a, 0), unit: u, pieceWeight: defaultPieceWeight(name, u) }
           data.ingredients.push(ingredient)
         } else if (pick(i, 'p') !== undefined && pick(i, 'a') !== undefined) {
           ingredient.packPrice = num(i.p, 0)
@@ -170,6 +187,10 @@ export function migrateV1(raw: Raw): AppData {
       height: 7,
       scaling: 'volume',
       note: 'Aus der ersten Version übernommen – bitte Grundgröße prüfen.',
+      instructions: '',
+      ovenTemperature: 0,
+      bakeMinutes: 0,
+      maxBatchMass: 0,
       items,
     }
     data.recipes.push(recipe)
@@ -189,16 +210,8 @@ export function toAppData(raw: unknown): AppData {
 }
 
 export function normalizeState(raw: Raw): AppState {
-  const data = normalizeData(raw)
-  if (!data.cakes.length) data.cakes.push(newCake())
-  const currentCakeId = str(pick(raw, 'currentCakeId', 'cur'))
-  const currentRecipeId = str(pick(raw, 'currentRecipeId', 'recCur'))
   return {
-    ...data,
-    currentCakeId: data.cakes.some((c) => c.id === currentCakeId) ? currentCakeId : data.cakes[0].id,
-    currentRecipeId: data.recipes.some((r) => r.id === currentRecipeId)
-      ? currentRecipeId
-      : (data.recipes[0]?.id ?? null),
+    ...normalizeData(raw),
     lastExport: typeof raw.lastExport === 'string' ? raw.lastExport : null,
     dirty: Boolean(raw.dirty),
   }

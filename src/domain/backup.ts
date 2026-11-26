@@ -20,6 +20,7 @@ export function createBackup(data: AppData, now = new Date()): Backup {
     ingredients: data.ingredients,
     recipes: data.recipes,
     cakes: data.cakes,
+    settings: data.settings,
   }
 }
 
@@ -52,6 +53,7 @@ const sameIngredient = (a: Ingredient, b: Ingredient) =>
  *  - Zutat mit gleichem Namen + Einheit → wird zusammengelegt (bestehender Preis bleibt)
  *  - inhaltlich identisches Rezept / identische Torte → wird nicht doppelt angelegt
  *  - alles andere kommt dazu
+ *  - Einstellungen (z. B. Rührschüssel) bleiben die des aktuellen Geräts
  */
 export function mergeData(current: AppData, incoming: AppData): AppData {
   const result: AppData = structuredClone(current)

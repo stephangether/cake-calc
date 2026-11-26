@@ -1,23 +1,38 @@
-import { Link } from 'react-router'
+import { Link, Navigate, NavLink, useNavigate, useParams } from 'react-router'
 import { Field } from '../components/Field'
 import { NumberInput } from '../components/NumberInput'
 import { createRecipe, deleteRecipe, duplicateRecipe, findRecipe, recipeUsage } from '../domain/actions'
+import { createId } from '../domain/factories'
 import { formatEuro, formatNumber } from '../domain/format'
 import { recipeShape, surface, volume } from '../domain/geometry'
+import { massOf } from '../domain/plan'
 import { indexById, ingredientCost, recipeCost } from '../domain/pricing'
 import { CATEGORIES, type Category, type Recipe, type Scaling } from '../domain/types'
 import { useStore } from '../state/useStore'
 
+/**
+ * Liste und Rezept: auf dem iPad nebeneinander (Split View),
+ * auf dem iPhone erst die Liste, dann das Rezept mit Zurück-Knopf in der Kopfleiste.
+ */
 export function RecipesPage() {
+  const { recipeId } = useParams()
   const { state, update } = useStore()
+  const navigate = useNavigate()
   const ingredients = indexById(state.ingredients)
-  const recipe = findRecipe(state, state.currentRecipeId)
+  const recipe = findRecipe(state, recipeId)
+  if (recipeId && !recipe) return <Navigate to="/rezepte" replace />
+
+  const create = () => {
+    const id = createId()
+    update((d) => { createRecipe(d, id) })
+    navigate(`/rezepte/${id}`)
+  }
 
   return (
     <main className="page">
-      <div className="split">
-        <nav aria-label="Grundrezepte">
-          <button className="pri block" type="button" onClick={() => update(createRecipe)}>+ Neues Grundrezept</button>
+      <div className={`split${recipe ? ' detail-open' : ''}`}>
+        <nav aria-label="Grundrezepte" className="master">
+          <button className="pri block" type="button" onClick={create}>+ Neues Grundrezept</button>
           {CATEGORIES.map((cat) => {
             const list = state.recipes.filter((r) => r.category === cat).sort((a, b) => a.name.localeCompare(b.name, 'de'))
             if (!list.length) return null
@@ -25,20 +40,21 @@ export function RecipesPage() {
               <div key={cat}>
                 <h3 className="grp">{cat}</h3>
                 {list.map((r) => (
-                  <button key={r.id} type="button" className="li" aria-current={r.id === recipe?.id}
-                    onClick={() => update((d) => { d.currentRecipeId = r.id }, { markDirty: false })}>
-                    {r.name || 'Ohne Namen'}
+                  <NavLink key={r.id} to={`/rezepte/${r.id}`} className="li">
+                    <span className="li-name">{r.name || 'Ohne Namen'}</span>
                     <span>{formatEuro(recipeCost(r, ingredients))}</span>
-                  </button>
+                  </NavLink>
                 ))}
               </div>
             )
           })}
           {!state.recipes.length && <p className="empty">Noch keine Grundrezepte.</p>}
         </nav>
-        {recipe ? <RecipeEditor key={recipe.id} recipe={recipe} /> : (
-          <p className="empty">Wähle links ein Grundrezept oder lege ein neues an.</p>
-        )}
+        <div className="detail">
+          {recipe ? <RecipeEditor key={recipe.id} recipe={recipe} /> : (
+            <p className="empty">Wähle links ein Grundrezept oder lege ein neues an.</p>
+          )}
+        </div>
       </div>
     </main>
   )
@@ -46,10 +62,15 @@ export function RecipesPage() {
 
 function RecipeEditor({ recipe }: { recipe: Recipe }) {
   const { state, update } = useStore()
+  const navigate = useNavigate()
   const ingredients = indexById(state.ingredients)
   const sortedIngredients = [...state.ingredients].sort((a, b) => a.name.localeCompare(b.name, 'de'))
   const usedIn = recipeUsage(state, recipe.id)
   const base = recipeShape(recipe)
+  const baseMass = recipe.items.reduce((sum, it) => {
+    const ing = ingredients.get(it.ingredientId)
+    return sum + ((ing && massOf(ing, it.amount)) || 0)
+  }, 0)
   const edit = (fn: (r: Recipe) => void) =>
     update((d) => {
       const r = findRecipe(d, recipe.id)
@@ -149,16 +170,44 @@ function RecipeEditor({ recipe }: { recipe: Recipe }) {
       </div>
 
       <div className="card">
-        <Field label="Notizen">
+        <h2>Zubereitung</h2>
+        <div className="row">
+          <Field label="Ofentemperatur (°C)">
+            {(id) => <NumberInput id={id} value={recipe.ovenTemperature} placeholder="nicht gebacken"
+              onValueChange={(v) => edit((r) => { r.ovenTemperature = v })} />}
+          </Field>
+          <Field label="Backzeit bei Grundgröße (min)">
+            {(id) => <NumberInput id={id} value={recipe.bakeMinutes} onValueChange={(v) => edit((r) => { r.bakeMinutes = v })} />}
+          </Field>
+          <Field label="Max. Teig pro Rührgang (g)">
+            {(id) => <NumberInput id={id} value={recipe.maxBatchMass} onValueChange={(v) => edit((r) => { r.maxBatchMass = v })} />}
+          </Field>
+        </div>
+        <p className="hint tight">
+          Teig/Masse bei Grundgröße: ≈ {formatNumber(baseMass)} g. Max. pro Rührgang 0 = Standard aus dem Backplan
+          ({formatNumber(state.settings.maxBatchMass)} g).
+        </p>
+        <Field label="Anleitung – ein Schritt pro Zeile" className="spaced">
+          {(id) => <textarea id={id} className="tall" value={recipe.instructions}
+            placeholder={'Backofen auf 175 °C vorheizen\nEier mit Zucker aufschlagen\n…'}
+            onChange={(e) => edit((r) => { r.instructions = e.target.value })} />}
+        </Field>
+        <Field label="Notizen" className="spaced">
           {(id) => <textarea id={id} value={recipe.note} onChange={(e) => edit((r) => { r.note = e.target.value })} />}
         </Field>
         <div className="btns">
-          <button type="button" onClick={() => update((d) => duplicateRecipe(d, recipe.id))}>Duplizieren</button>
+          <button type="button" onClick={() => {
+            const id = createId()
+            update((d) => { duplicateRecipe(d, recipe.id, id) })
+            navigate(`/rezepte/${id}`)
+          }}>Duplizieren</button>
           <button className="danger" type="button" onClick={() => {
             const usage = usedIn.length
               ? `\n\nEs wird in ${usedIn.length} Torte(n) verwendet und dort entfernt: ${usedIn.map((c) => c.name).join(', ')}`
               : ''
-            if (window.confirm(`„${recipe.name || 'Ohne Namen'}" löschen?${usage}`)) update((d) => deleteRecipe(d, recipe.id))
+            if (!window.confirm(`„${recipe.name || 'Ohne Namen'}" löschen?${usage}`)) return
+            navigate('/rezepte', { replace: true })
+            update((d) => deleteRecipe(d, recipe.id))
           }}>Grundrezept löschen</button>
         </div>
       </div>

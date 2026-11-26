@@ -1,5 +1,7 @@
 import { DEFAULT_SIZE } from './geometry'
-import type { Cake, Ingredient, Recipe, Tier } from './types'
+import type { Cake, Ingredient, Recipe, Settings, Tier } from './types'
+
+export const DEFAULT_SETTINGS: Settings = { maxBatchMass: 2500 }
 
 export const createId = () =>
   Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4)
@@ -10,6 +12,7 @@ export const newIngredient = (patch: Partial<Ingredient> = {}): Ingredient => ({
   packPrice: 0,
   packAmount: 0,
   unit: 'g',
+  pieceWeight: 0,
   ...patch,
 })
 
@@ -21,6 +24,10 @@ export const newRecipe = (patch: Partial<Recipe> = {}): Recipe => ({
   height: DEFAULT_SIZE.height,
   scaling: 'volume',
   note: '',
+  instructions: '',
+  ovenTemperature: 0,
+  bakeMinutes: 0,
+  maxBatchMass: 0,
   items: [],
   ...patch,
 })

@@ -4,7 +4,8 @@ import { AppBar } from './components/AppBar'
 import { TabBar } from './components/TabBar'
 import type { AppState } from './domain/types'
 import { BackupPage } from './pages/BackupPage'
-import { CakePage } from './pages/cake/CakePage'
+import { CakeDetailPage } from './pages/cake/CakeDetailPage'
+import { CakesPage } from './pages/CakesPage'
 import { IngredientsPage } from './pages/IngredientsPage'
 import { RecipesPage } from './pages/RecipesPage'
 import { StoreProvider } from './state/store'
@@ -18,8 +19,9 @@ export function AppShell() {
     <div className="app">
       <AppBar />
       <Routes>
-        <Route path="/torte" element={<Content key="torte"><CakePage /></Content>} />
-        <Route path="/rezepte" element={<Content key="rezepte"><RecipesPage /></Content>} />
+        <Route path="/torte" element={<Content key="torten"><CakesPage /></Content>} />
+        <Route path="/torte/:cakeId/*" element={<Content key="torte"><CakeDetailPage /></Content>} />
+        <Route path="/rezepte/:recipeId?" element={<Content key="rezepte"><RecipesPage /></Content>} />
         <Route path="/zutaten" element={<Content key="zutaten"><IngredientsPage /></Content>} />
         <Route path="/sichern" element={<Content key="sichern"><BackupPage /></Content>} />
         <Route path="*" element={<Navigate to="/torte" replace />} />

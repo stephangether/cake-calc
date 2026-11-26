@@ -17,9 +17,10 @@
 
 | Bereich | Was er kann |
 |---|---|
-| **Torte** | Mehrere Stöcke (rund oder eckig) mit eigener Größe, je Stock beliebig viele Grundrezepte mit Mengenanpassung in %. Zutatenbedarf als Einkaufsliste (inkl. Packungsanzahl), Stückzahl-Vorschlag, Preisschild mit Kostenaufteilung und maßstabsgetreuer Skizze, Kalkulation zum Kopieren. |
-| **Grundrezepte** | Rezepte für eine Grundgröße (Standard: Ø 26 cm × 7 cm). Kategorie, Notizen und Umrechnungsart: **Volumen** für Teige, Cremes und Füllungen, **Oberfläche** für Überzüge wie Fondant oder Ganache. |
-| **Zutaten** | Zentrale Preisliste (Packungspreis + Packungsgröße, g / ml / Stk). Preisänderungen wirken sofort auf alle Rezepte und Torten. |
+| **Torten** | Übersicht aller Torten als Karten (Skizze, Preis, Stöcke, Stückzahl). In einer Torte: mehrere Stöcke (rund oder eckig) mit eigener Größe, je Stock beliebig viele Grundrezepte mit Mengenanpassung in %. Zutatenbedarf als Einkaufsliste (inkl. Packungsanzahl), Stückzahl-Vorschlag, Preisschild mit Kostenaufteilung und maßstabsgetreuer Skizze, Kalkulation zum Kopieren. |
+| **Backplan** | Pro Torte: Böden pro Stock einzeln (mit Formgröße), Füllungen, Cremes und Überzüge für die ganze Torte zusammen. Teilt automatisch auf mehrere Rührgänge auf, wenn die Rührschüssel zu klein ist, und zeigt die Zutaten je Rührgang, Ofentemperatur, Backzeit und Anleitung. Druckbar. |
+| **Grundrezepte** | Rezepte für eine Grundgröße (Standard: Ø 26 cm × 7 cm) mit Kategorie, Anleitung, Ofentemperatur, Backzeit, optional eigener max. Teigmenge pro Rührgang und Notizen. Umrechnung nach **Volumen** (Teige, Cremes, Füllungen) oder **Oberfläche** (Überzüge wie Fondant oder Ganache). |
+| **Zutaten** | Zentrale Preisliste (Packungspreis + Packungsgröße, g / ml / Stk, bei Stückware das Gewicht je Stück). Preisänderungen wirken sofort auf alle Rezepte und Torten. |
 | **Sichern** | Export aller Daten als JSON-Datei, Import als *Zusammenführen* oder *Alles ersetzen*. Ein Punkt am Tab zeigt ungesicherte Änderungen an. |
 
 Die Daten liegen ausschließlich im Browser (`localStorage`) – es gibt keinen Server. Für einen Gerätewechsel die Sicherung exportieren und auf dem neuen Gerät mit „Alles ersetzen“ importieren. Die Oberfläche ist wie eine native iPhone-/iPad-App aufgebaut (feste Kopfleiste und Tabbar, nur der Inhalt scrollt) und lässt sich über „Zum Home-Bildschirm“ installieren.
@@ -34,6 +35,8 @@ Die Daten liegen ausschließlich im Browser (`localStorage`) – es gibt keinen 
 - **Selbstkosten** = Zutaten + Strom + Verpackung + Deko + Sonstiges + Arbeitszeit × Stundensatz
 - **Verkaufspreis** = Selbstkosten × (1 + Aufschlag) × (1 + USt.), optional auf 50 Cent aufgerundet
 - **Stückzahl-Richtwert**: Volumen der Torte ÷ (Volumen einer 26 × 7 cm Torte / 16)
+- **Stückzutaten** (z. B. Eier) werden immer auf ganze Stück gerundet (mindestens 1) – bei Kosten, Einkaufsliste und pro Rührgang.
+- **Rührgänge** = Teigmenge ÷ max. Teig pro Rührgang, aufgerundet. Teigmenge = Summe der Zutaten in g (ml ≈ g, Stück × Gewicht je Stück).
 
 ## Entwicklung
 
@@ -64,7 +67,8 @@ src/
 ├── domain/            Reine Logik ohne React – vollständig unit-getestet
 │   ├── types.ts       Datenmodell (Zutat, Grundrezept, Stock, Torte, AppState)
 │   ├── geometry.ts    Volumen, Oberfläche, Stückzahl-Richtwert
-│   ├── pricing.ts     Umrechnung, Kostenberechnung, Zutatenbedarf
+│   ├── pricing.ts     Umrechnung, Kostenberechnung, Zutatenbedarf, ganze Stück
+│   ├── plan.ts        Backplan: Böden pro Stock, Rührgänge, Anleitung
 │   ├── actions.ts     Zustandsänderungen (Torte/Stock/Rezept/Zutat anlegen, löschen …)
 │   ├── normalize.ts   Datenprüfung + Migration älterer Formate (v1, v2)
 │   ├── backup.ts      Export, Import, Zusammenführen
@@ -74,7 +78,7 @@ src/
 │   └── format.ts      Zahlen- und Währungsformatierung (de-AT)
 ├── state/             React-Store (Context) mit Persistenz
 ├── components/        UI-Bausteine (AppBar, TabBar, PriceTag, NumberInput …)
-├── pages/             Die vier Tabs
+├── pages/             Tortenübersicht, Torte (Kalkulation | Backplan), Rezepte, Zutaten, Sichern
 └── App.tsx            Layout und Routen
 ```
 

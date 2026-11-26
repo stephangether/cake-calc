@@ -3,8 +3,11 @@ import type { Tier } from '../domain/types'
 const WIDTH = 280
 const MAX_HEIGHT = 150
 
-/** Maßstabsgetreue Seitenansicht der Stockwerke. */
-export function CakeSketch({ tiers }: { tiers: Tier[] }) {
+/**
+ * Maßstabsgetreue Seitenansicht der Stockwerke.
+ * `tone="dark"` für das himbeerrote Preisschild, `"light"` für helle Karten.
+ */
+export function CakeSketch({ tiers, tone = 'dark' }: { tiers: Tier[]; tone?: 'dark' | 'light' }) {
   const boxes = tiers
     .map((t) => ({
       w: t.shape === 'rect' ? Math.max(t.length, t.width) : t.diameter,
@@ -23,30 +26,16 @@ export function CakeSketch({ tiers }: { tiers: Tier[] }) {
 
   return (
     <svg
-      className="sketch"
+      className={`sketch ${tone}`}
       viewBox={`0 0 ${WIDTH + 20} ${(height + 10).toFixed(1)}`}
       role="img"
       aria-label={`Skizze: ${boxes.length} Stockwerk${boxes.length > 1 ? 'e' : ''}, maßstabsgetreu`}
     >
       {boxes.map((b, i) => {
         const w = b.w * k
-        const h = b.h * k
-        return (
-          <rect
-            key={i}
-            x={(WIDTH - w) / 2 + 10}
-            y={tops[i]}
-            width={w}
-            height={h}
-            rx={b.rect ? 2 : 6}
-            fill="#fff"
-            fillOpacity={0.92}
-            stroke="rgba(0,0,0,.28)"
-            strokeWidth={1.2}
-          />
-        )
+        return <rect key={i} x={(WIDTH - w) / 2 + 10} y={tops[i]} width={w} height={b.h * k} rx={b.rect ? 2 : 6} />
       })}
-      <line x1={0} x2={WIDTH + 20} y1={height + 3} y2={height + 3} stroke="#fff" strokeOpacity={0.6} strokeWidth={2} />
+      <line x1={0} x2={WIDTH + 20} y1={height + 3} y2={height + 3} />
     </svg>
   )
 }

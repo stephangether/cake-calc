@@ -30,7 +30,6 @@ describe('loadState', () => {
     const v2 = { v: 2, ingredients: [], recipes: [], cakes: [{ id: 'k', name: 'Alt', tiers: [] }], cur: 'k' }
     const s = loadState(memoryStorage({ [LEGACY_KEYS.v2]: JSON.stringify(v2) }))
     expect(s.cakes[0].name).toBe('Alt')
-    expect(s.currentCakeId).toBe('k')
     expect(s.dirty).toBe(true)
   })
 

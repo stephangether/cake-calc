@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { AppState, Cake } from '../domain/types'
+import type { AppState } from '../domain/types'
 
 export type Updater = (draft: AppState) => void
 
@@ -18,9 +18,4 @@ export function useStore(): StoreValue {
   const ctx = useContext(StoreContext)
   if (!ctx) throw new Error('useStore muss innerhalb von <StoreProvider> verwendet werden')
   return ctx
-}
-
-export function useCurrentCake(): Cake {
-  const { state } = useStore()
-  return state.cakes.find((c) => c.id === state.currentCakeId) ?? state.cakes[0]
 }

@@ -36,7 +36,8 @@ export function IngredientsPage() {
         <h2>Zutaten &amp; Einkaufspreise</h2>
         <p className="hint">
           Packungspreis und -größe aus deinem Einkauf. Ändert sich ein Preis, rechnen alle Grundrezepte und Torten
-          automatisch neu. Beispielpreise sind Richtwerte – bitte durch deine eigenen ersetzen.
+          automatisch neu. Beispielpreise sind Richtwerte – bitte durch deine eigenen ersetzen. Bei Stückware (z. B. Eier)
+          hilft das Gewicht je Stück, die Teigmenge im Backplan zu berechnen.
         </p>
         <div className="row spaced-b">
           <Field label="Suchen">
@@ -47,7 +48,7 @@ export function IngredientsPage() {
           <thead>
             <tr>
               <th>Zutat</th><th className="num">Packung €</th><th className="num">Packung Menge</th><th>Einheit</th>
-              <th className="num">Preis je kg / l / Stk</th><th>Verwendet</th><th />
+              <th className="num">g je Stk</th><th className="num">Preis je kg / l / Stk</th><th>Verwendet</th><th />
             </tr>
           </thead>
           <tbody>
@@ -72,6 +73,12 @@ export function IngredientsPage() {
                       {UNITS.map((u) => <option key={u}>{u}</option>)}
                     </select>
                   </td>
+                  <td data-l="g je Stk">
+                    {ing.unit === 'Stk' ? (
+                      <NumberInput aria-label={`Gewicht je Stück ${ing.name}`} value={ing.pieceWeight}
+                        onValueChange={(v) => edit(ing.id, (i) => { i.pieceWeight = v })} />
+                    ) : <span className="empty">–</span>}
+                  </td>
                   <td className="num" data-l="Preis je Einheit">{unitPrice(ing)}</td>
                   <td data-l="Verwendet">
                     {used.length ? <span className="pill">{used.length} Rezept{used.length > 1 ? 'e' : ''}</span> : <span className="empty">–</span>}
@@ -88,7 +95,7 @@ export function IngredientsPage() {
               )
             })}
             {!visible.length && (
-              <tr><td colSpan={7} className="empty">{q ? 'Keine Zutat gefunden.' : 'Noch keine Zutaten.'}</td></tr>
+              <tr><td colSpan={8} className="empty">{q ? 'Keine Zutat gefunden.' : 'Noch keine Zutaten.'}</td></tr>
             )}
           </tbody>
         </table>

@@ -9,8 +9,18 @@ export function ingredientCost(ingredient: Ingredient | undefined, amount: numbe
   return (ingredient.packPrice / ingredient.packAmount) * amount
 }
 
+/** Ganze Stück: 7,8 Eier → 8, 0,3 Eier → 1, 0 → 0 */
+export const wholePieces = (n: number) => (n > 0 ? Math.max(1, Math.round(n)) : 0)
+
+/** Tatsächlich verwendete Menge – Stückzutaten (Eier …) immer in ganzen Stück. */
+export const usedAmount = (ingredient: Ingredient, amount: number) =>
+  ingredient.unit === 'Stk' ? wholePieces(amount) : amount
+
 export const recipeCost = (recipe: Recipe, ingredients: Map<string, Ingredient>) =>
-  recipe.items.reduce((sum, it) => sum + ingredientCost(ingredients.get(it.ingredientId), it.amount), 0)
+  recipe.items.reduce((sum, it) => {
+    const ingredient = ingredients.get(it.ingredientId)
+    return ingredient ? sum + ingredientCost(ingredient, usedAmount(ingredient, it.amount)) : sum
+  }, 0)
 
 /** Faktor, mit dem die Mengen eines Grundrezepts für einen Stock multipliziert werden. */
 export function scaleFactor(tier: Shape, recipe: Recipe | undefined, percent = 100): number {
@@ -75,7 +85,7 @@ export function calculateCake(cake: Cake, data: Pick<AppData, 'ingredients' | 'r
       for (const item of recipe?.items ?? []) {
         const ingredient = ingredientsById.get(item.ingredientId)
         if (!ingredient) continue
-        const amount = item.amount * factor
+        const amount = usedAmount(ingredient, item.amount * factor)
         cost += ingredientCost(ingredient, amount)
         need.set(ingredient.id, (need.get(ingredient.id) ?? 0) + amount)
       }
