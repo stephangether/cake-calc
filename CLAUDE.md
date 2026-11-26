@@ -41,7 +41,8 @@ npm run build      # Produktions-Build
 ## Design
 
 - Farben als CSS-Variablen in `src/styles.css`: Himbeere `--rasp`, Zuckerrosa `--sugar`. Schriften: Young Serif für Überschriften, Figtree für Text. Hell- und Dunkelmodus über `light-dark()`.
-- Die Tabbar sitzt auf dem Desktop im Kopfbereich und ab 760 px Breite fest am unteren Rand.
+- App-Hülle wie eine native iPhone- oder iPad-App (`App.tsx`, `.app` in `styles.css`): Die Kopfleiste (`AppBar`) steht oben fest, die Tabbar (`TabBar`) unten fest, und **nur `.content` scrollt**. `body` ist absichtlich `position: fixed` mit `overflow: hidden` und darf nie scrollen. Neue Bereiche kommen in `src/components/tabs.ts` und als `<Content>`-Route in `App.tsx`.
+- Safe Areas (Notch, Home-Indikator) über `env(safe-area-inset-*)` berücksichtigen. Eingabefelder brauchen mindestens 16 px Schriftgröße, sonst zoomt iOS beim Antippen.
 - Das Logo liegt in `public/logo.svg`, die vereinfachte Variante für kleine Größen in `public/favicon.svg`. Die PNG-Icons (`apple-touch-icon.png`, `icon-*.png`) sind daraus gerendert und müssen bei Logo-Änderungen neu erzeugt werden.
 - Bedienelemente sind mindestens 44 px hoch, und jedes Feld hat ein Label.
 

@@ -1,26 +1,21 @@
 import { NavLink } from 'react-router'
 import { useStore } from '../state/useStore'
-import { BasketIcon, BookIcon, CakeIcon, SaveIcon } from './Icons'
+import { TABS } from './tabs'
 
-const TABS = [
-  { to: '/torte', label: 'Torte', Icon: CakeIcon },
-  { to: '/rezepte', label: 'Grundrezepte', Icon: BookIcon },
-  { to: '/zutaten', label: 'Zutaten', Icon: BasketIcon },
-  { to: '/sichern', label: 'Sichern', Icon: SaveIcon },
-] as const
-
-/** Oben im Kopfbereich (Desktop) bzw. fest am unteren Rand (Handy). */
+/** Feste Tabbar am unteren Rand – auf dem iPhone Symbol über Text, ab iPad-Breite nebeneinander. */
 export function TabBar() {
   const { state } = useStore()
   return (
     <nav className="tabbar" aria-label="Hauptnavigation">
       {TABS.map(({ to, label, Icon }) => (
         <NavLink key={to} to={to} className={({ isActive }) => (isActive ? 'active' : undefined)}>
-          <Icon />
+          <span className="icon">
+            <Icon />
+            {to === '/sichern' && state.dirty && (
+              <span className="badge" role="status" aria-label="Änderungen seit der letzten Sicherung" />
+            )}
+          </span>
           <span>{label}</span>
-          {to === '/sichern' && state.dirty && (
-            <span className="badge" role="status" aria-label="Änderungen seit der letzten Sicherung" />
-          )}
         </NavLink>
       ))}
     </nav>

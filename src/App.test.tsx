@@ -34,6 +34,15 @@ describe('Navigation', () => {
     expect(screen.getByRole('heading', { name: 'Sicherung exportieren' })).toBeInTheDocument()
   })
 
+  it('zeigt den Titel des aktuellen Bereichs in der Kopfleiste und im Fenstertitel', async () => {
+    const user = renderApp()
+    const appbar = screen.getByRole('banner')
+    expect(within(appbar).getByRole('heading', { level: 1 })).toHaveTextContent('Torte kalkulieren')
+    expect(document.title).toBe('Torte kalkulieren · Tortenrechner')
+    await user.click(screen.getByRole('link', { name: /Zutaten/ }))
+    expect(within(appbar).getByRole('heading', { level: 1 })).toHaveTextContent('Zutaten & Preise')
+  })
+
   it('zeigt einen Hinweis am Sichern-Tab, sobald etwas geändert wurde', async () => {
     const user = renderApp()
     expect(screen.queryByLabelText('Änderungen seit der letzten Sicherung')).not.toBeInTheDocument()

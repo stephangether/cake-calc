@@ -22,7 +22,7 @@
 | **Zutaten** | Zentrale Preisliste (Packungspreis + Packungsgröße, g / ml / Stk). Preisänderungen wirken sofort auf alle Rezepte und Torten. |
 | **Sichern** | Export aller Daten als JSON-Datei, Import als *Zusammenführen* oder *Alles ersetzen*. Ein Punkt am Tab zeigt ungesicherte Änderungen an. |
 
-Die Daten liegen ausschließlich im Browser (`localStorage`) – es gibt keinen Server. Für einen Gerätewechsel die Sicherung exportieren und auf dem neuen Gerät mit „Alles ersetzen“ importieren. Auf dem Handy lässt sich die App über „Zum Home-Bildschirm“ wie eine native App installieren.
+Die Daten liegen ausschließlich im Browser (`localStorage`) – es gibt keinen Server. Für einen Gerätewechsel die Sicherung exportieren und auf dem neuen Gerät mit „Alles ersetzen“ importieren. Die Oberfläche ist wie eine native iPhone-/iPad-App aufgebaut (feste Kopfleiste und Tabbar, nur der Inhalt scrollt) und lässt sich über „Zum Home-Bildschirm“ installieren.
 
 ### So wird gerechnet
 
@@ -73,7 +73,7 @@ src/
 │   ├── seed.ts        Beispieldaten für den ersten Start
 │   └── format.ts      Zahlen- und Währungsformatierung (de-AT)
 ├── state/             React-Store (Context) mit Persistenz
-├── components/        Wiederverwendbare UI-Bausteine (TabBar, PriceTag, NumberInput …)
+├── components/        UI-Bausteine (AppBar, TabBar, PriceTag, NumberInput …)
 ├── pages/             Die vier Tabs
 └── App.tsx            Layout und Routen
 ```
