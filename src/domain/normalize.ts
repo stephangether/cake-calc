@@ -19,8 +19,10 @@ import {
   type Category,
   type Ingredient,
   type Recipe,
+  type RecipeItem,
   type Settings,
   type Tier,
+  type TierShape,
   type Unit,
 } from './types'
 
@@ -43,6 +45,7 @@ const num = (v: unknown, fallback: number) => (v === undefined ? fallback : pars
 const str = (v: unknown, fallback = '') => (v === undefined ? fallback : String(v))
 const id = (v: unknown) => (v === undefined ? createId() : String(v))
 const unit = (v: unknown): Unit => (UNITS.includes(v as Unit) ? (v as Unit) : 'g')
+const tierShape = (v: unknown): TierShape => (v === 'rect' || v === 'eckig' ? 'rect' : v === 'sheet' ? 'sheet' : 'round')
 const category = (v: unknown): Category => (CATEGORIES.includes(v as Category) ? (v as Category) : 'Sonstiges')
 
 /** Ältere Daten kennen kein Stückgewicht – für Eier ist 60 g ein guter Richtwert. */
@@ -61,13 +64,23 @@ function normalizeIngredient(o: Raw): Ingredient {
   }
 }
 
+const normalizeItems = (v: unknown): RecipeItem[] =>
+  records(v).map((it) => ({
+    ingredientId: str(pick(it, 'ingredientId', 'ing')),
+    amount: num(pick(it, 'amount', 'u'), 0),
+  }))
+
 function normalizeRecipe(o: Raw): Recipe {
   const scaling = pick(o, 'scaling', 'mode')
+  const diameter = num(pick(o, 'diameter', 'd'), 26)
   return {
     id: id(o.id),
     name: str(o.name),
     category: category(pick(o, 'category', 'cat')),
-    diameter: num(pick(o, 'diameter', 'd'), 26),
+    shape: tierShape(pick(o, 'shape')),
+    diameter,
+    length: num(pick(o, 'length'), diameter),
+    width: num(pick(o, 'width'), diameter),
     height: num(pick(o, 'height', 'h'), 7),
     scaling: scaling === 'surface' || scaling === 'surf' ? 'surface' : 'volume',
     note: str(o.note),
@@ -75,19 +88,15 @@ function normalizeRecipe(o: Raw): Recipe {
     ovenTemperature: num(pick(o, 'ovenTemperature'), 0),
     bakeMinutes: num(pick(o, 'bakeMinutes'), 0),
     maxBatchMass: num(pick(o, 'maxBatchMass'), 0),
-    items: records(o.items).map((it) => ({
-      ingredientId: str(pick(it, 'ingredientId', 'ing')),
-      amount: num(pick(it, 'amount', 'u'), 0),
-    })),
+    items: normalizeItems(o.items),
   }
 }
 
 function normalizeTier(o: Raw): Tier {
-  const shape = pick(o, 'shape')
   const diameter = num(pick(o, 'diameter', 'd'), 26)
   return {
     id: id(o.id),
-    shape: shape === 'rect' || shape === 'eckig' ? 'rect' : 'round',
+    shape: tierShape(pick(o, 'shape')),
     diameter,
     length: num(pick(o, 'length', 'l'), diameter),
     width: num(pick(o, 'width', 'w'), diameter),
@@ -96,6 +105,7 @@ function normalizeTier(o: Raw): Tier {
       recipeId: str(pick(p, 'recipeId', 'rid')),
       percent: num(pick(p, 'percent', 'pct'), 100),
     })),
+    items: normalizeItems(o.items),
   }
 }
 
@@ -183,7 +193,10 @@ export function migrateV1(raw: Raw): AppData {
       id: createId(),
       name: name || 'Rezept',
       category: 'Sonstiges',
+      shape: 'round',
       diameter: 26,
+      length: 26,
+      width: 26,
       height: 7,
       scaling: 'volume',
       note: 'Aus der ersten Version übernommen – bitte Grundgröße prüfen.',

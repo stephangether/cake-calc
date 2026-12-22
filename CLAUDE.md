@@ -27,6 +27,8 @@ npm run build      # Produktions-Build
   - `#/torte/:id`: Kalkulation, `#/torte/:id/backplan`: Backplan
   - `#/rezepte/:id?`: Grundrezepte (iPad: Liste und Rezept nebeneinander, iPhone: erst die Liste, dann das Rezept)
   - `#/zutaten`, `#/sichern`
+- Löschen ohne Rückfrage: `update(fn, { undo: '… gelöscht' })` zeigt „Rückgängig“; jede weitere Änderung verwirft es. `window.confirm` bleibt nur für „Alles ersetzen“ beim Import.
+- Häkchen im Backplan liegen getrennt unter `PROGRESS_KEY` (`progress.ts`) und sind nicht Teil der Sicherung.
 - Muster für Navigation nach dem Anlegen: die ID mit `createId()` erzeugen, `update((d) => createX(d, id))` aufrufen, dann `navigate(...)`.
 - `vite.config.ts` nutzt `base: './'`. Assets aus `public/` daher über `import.meta.env.BASE_URL` referenzieren, nicht mit führendem `/`.
 
@@ -35,7 +37,9 @@ npm run build      # Produktions-Build
 - Gespeicherte Daten und Sicherungsdateien sind Nutzerdaten, die nicht verloren gehen dürfen.
 - Bei jeder Änderung an `src/domain/types.ts` muss `src/domain/normalize.ts` alte Daten weiterhin lesen können. Neue Felder bekommen einen Standardwert, umbenannte Felder lesen den alten Schlüssel als Fallback (Muster: `pick(o, 'neuerName', 'alterName')`).
 - Bei einer inkompatiblen Formatänderung `STORAGE_KEY` (`storage.ts`) und `BACKUP_VERSION` (`backup.ts`) erhöhen, die alte Version in `LEGACY_KEYS` aufnehmen und einen Migrationstest ergänzen. Alte Schlüssel nie löschen.
+- Stöcke haben neben Grundrezepten (`parts`) auch einzelne Zutaten (`items`). Deren Menge wird nicht skaliert. Wer Zutaten-IDs anfasst (Löschen, Zusammenführen), muss beide Stellen berücksichtigen.
 - Grundgröße der Rezepte: Standard Ø 26 cm × 7 cm (`DEFAULT_SIZE` in `geometry.ts`). Rezepte werden nach Volumen oder nach sichtbarer Oberfläche (ohne Boden) skaliert.
+- Formen (`TierShape`): `round`, `rect` (eckige Torte) und `sheet` (Blechkuchen, Standard 40 × 30 × 2 cm). Beim Blech zählt als Oberfläche nur der Deckel und die Stückzahl wird nach Fläche geschätzt. Sind alle Stöcke Bleche, heißt es in der Oberfläche „Blech“ statt „Stock“ (`tierNames`). Sowohl Stöcke als auch die Grundgröße der Rezepte haben eine Form.
 - Stückzutaten (`unit: 'Stk'`, z. B. Eier) werden **immer auf ganze Stück** gerundet (`usedAmount` / `wholePieces` in `pricing.ts`). Das gilt pro Stock bei Kosten und Bedarf und im Backplan zusätzlich pro Rührgang. Nie gebrochene Stückzahlen anzeigen.
 - Backplan (`plan.ts`): Rezepte der Kategorie „Boden“ werden pro Stock einzeln geplant, alle anderen für die ganze Torte zusammengefasst. Rührgänge ergeben sich aus der Teigmenge in g (ml ≈ g, Stück × `pieceWeight`) geteilt durch `recipe.maxBatchMass` bzw. `settings.maxBatchMass`.
 - `settings` gehören zum Gerät: Beim Zusammenführen einer Sicherung bleiben die eigenen erhalten, „Alles ersetzen“ übernimmt die aus der Datei.
@@ -52,6 +56,8 @@ npm run build      # Produktions-Build
 - App-Hülle wie eine native iPhone- oder iPad-App (`App.tsx`, `.app` in `styles.css`): Die Kopfleiste (`AppBar`) steht oben fest, die Tabbar (`TabBar`) unten fest, und **nur `.content` scrollt**. `body` ist absichtlich `position: fixed` mit `overflow: hidden` und darf nie scrollen. Neue Bereiche kommen in `src/components/tabs.ts` und als `<Content>`-Route in `App.tsx`.
 - Safe Areas (Notch, Home-Indikator) über `env(safe-area-inset-*)` berücksichtigen. Eingabefelder brauchen mindestens 16 px Schriftgröße, sonst zoomt iOS beim Antippen.
 - Das Logo liegt in `public/logo.svg`, die vereinfachte Variante für kleine Größen in `public/favicon.svg`. Die PNG-Icons (`apple-touch-icon.png`, `icon-*.png`) sind daraus gerendert und müssen bei Logo-Änderungen neu erzeugt werden.
+- Eingabefelder nebeneinander stehen immer auf einer Linie, auch bei umbrechenden Beschriftungen (`.row > div` richtet unten aus). Neue Formulare im Browser darauf prüfen.
+- Enter springt in Tabellen in dasselbe Feld der nächsten Zeile (`focusNextRow`).
 - Bedienelemente sind mindestens 44 px hoch, und jedes Feld hat ein Label.
 
 ## Deployment

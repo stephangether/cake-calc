@@ -1,5 +1,5 @@
 import { formatEuro } from './format'
-import { PIECE_VOLUME, recipeShape, surface, volume, type Shape } from './geometry'
+import { recipeShape, suggestPortions, surface, volume, type Shape } from './geometry'
 import type { AppData, Cake, Ingredient, Recipe, Scaling } from './types'
 
 export const indexById = <T extends { id: string }>(items: T[]) => new Map(items.map((x) => [x.id, x]))
@@ -74,10 +74,8 @@ export function calculateCake(cake: Cake, data: Pick<AppData, 'ingredients' | 'r
   const ingredientsById = indexById(data.ingredients)
   const recipesById = indexById(data.recipes)
   const need = new Map<string, number>()
-  let totalVolume = 0
 
   const tiers = cake.tiers.map((tier): TierCalculation => {
-    totalVolume += volume(tier)
     const parts = tier.parts.map((part): PartCalculation => {
       const recipe = recipesById.get(part.recipeId)
       const factor = scaleFactor(tier, recipe, part.percent)
@@ -91,7 +89,15 @@ export function calculateCake(cake: Cake, data: Pick<AppData, 'ingredients' | 'r
       }
       return { factor, cost, scaling: recipe?.scaling ?? null }
     })
-    return { cost: parts.reduce((s, p) => s + p.cost, 0), parts }
+    let cost = parts.reduce((s, p) => s + p.cost, 0)
+    for (const item of tier.items) {
+      const ingredient = ingredientsById.get(item.ingredientId)
+      if (!ingredient) continue
+      const amount = usedAmount(ingredient, item.amount)
+      cost += ingredientCost(ingredient, amount)
+      need.set(ingredient.id, (need.get(ingredient.id) ?? 0) + amount)
+    }
+    return { cost, parts }
   })
 
   const needs = [...need]
@@ -129,7 +135,7 @@ export function calculateCake(cake: Cake, data: Pick<AppData, 'ingredients' | 'r
     total,
     portions,
     perPiece: total / portions,
-    suggestedPortions: Math.max(1, Math.round(totalVolume / PIECE_VOLUME)),
+    suggestedPortions: suggestPortions(cake.tiers),
   }
 }
 

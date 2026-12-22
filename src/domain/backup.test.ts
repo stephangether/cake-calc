@@ -99,3 +99,16 @@ describe('mergeData', () => {
     expect(JSON.stringify([data, incoming])).toBe(before)
   })
 })
+
+describe('Zutaten direkt im Stock beim Zusammenführen', () => {
+  it('zeigen auf die bereits vorhandene Zutat', () => {
+    const current = createSeedData()
+    const incoming = createSeedData() // gleiche Namen, andere IDs
+    const flour = incoming.ingredients.find((i) => i.name === 'Mehl')!
+    incoming.cakes = [incoming.cakes[0]]
+    incoming.cakes[0].tiers[0].items = [{ ingredientId: flour.id, amount: 10 }]
+    const merged = mergeData(current, incoming)
+    const id = current.ingredients.find((i) => i.name === 'Mehl')!.id
+    expect(merged.cakes.at(-1)!.tiers[0].items).toEqual([{ ingredientId: id, amount: 10 }])
+  })
+})

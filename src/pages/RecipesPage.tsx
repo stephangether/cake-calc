@@ -1,12 +1,14 @@
 import { Link, Navigate, NavLink, useNavigate, useParams } from 'react-router'
 import { Field } from '../components/Field'
+import { ItemsTable } from '../components/ItemsTable'
 import { NumberInput } from '../components/NumberInput'
+import { ShapeSelect } from '../components/ShapeSelect'
 import { createRecipe, deleteRecipe, duplicateRecipe, findRecipe, recipeUsage } from '../domain/actions'
 import { createId } from '../domain/factories'
 import { formatEuro, formatNumber } from '../domain/format'
-import { recipeShape, surface, volume } from '../domain/geometry'
+import { changeShape, describeShape, recipeShape, surface, volume } from '../domain/geometry'
 import { massOf } from '../domain/plan'
-import { indexById, ingredientCost, recipeCost } from '../domain/pricing'
+import { indexById, recipeCost } from '../domain/pricing'
 import { CATEGORIES, type Category, type Recipe, type Scaling } from '../domain/types'
 import { useStore } from '../state/useStore'
 
@@ -64,7 +66,6 @@ function RecipeEditor({ recipe }: { recipe: Recipe }) {
   const { state, update } = useStore()
   const navigate = useNavigate()
   const ingredients = indexById(state.ingredients)
-  const sortedIngredients = [...state.ingredients].sort((a, b) => a.name.localeCompare(b.name, 'de'))
   const usedIn = recipeUsage(state, recipe.id)
   const base = recipeShape(recipe)
   const baseMass = recipe.items.reduce((sum, it) => {
@@ -109,11 +110,25 @@ function RecipeEditor({ recipe }: { recipe: Recipe }) {
 
       <div className="card">
         <h2>Grundgröße</h2>
-        <p className="hint">Für diese runde Tortengröße gelten die Mengen unten.</p>
+        <p className="hint">Für diese Form und Größe gelten die Mengen unten.</p>
         <div className="row">
-          <Field label="Durchmesser (cm)">
-            {(id) => <NumberInput id={id} value={recipe.diameter} onValueChange={(v) => edit((r) => { r.diameter = v })} />}
+          <Field label="Form">
+            {(id) => <ShapeSelect id={id} value={recipe.shape} onChange={(shape) => edit((r) => changeShape(r, shape))} />}
           </Field>
+          {recipe.shape === 'round' ? (
+            <Field label="Durchmesser (cm)">
+              {(id) => <NumberInput id={id} value={recipe.diameter} onValueChange={(v) => edit((r) => { r.diameter = v })} />}
+            </Field>
+          ) : (
+            <>
+              <Field label="Länge (cm)">
+                {(id) => <NumberInput id={id} value={recipe.length} onValueChange={(v) => edit((r) => { r.length = v })} />}
+              </Field>
+              <Field label="Breite (cm)">
+                {(id) => <NumberInput id={id} value={recipe.width} onValueChange={(v) => edit((r) => { r.width = v })} />}
+              </Field>
+            </>
+          )}
           <Field label="Höhe (cm)">
             {(id) => <NumberInput id={id} value={recipe.height} onValueChange={(v) => edit((r) => { r.height = v })} />}
           </Field>
@@ -122,44 +137,14 @@ function RecipeEditor({ recipe }: { recipe: Recipe }) {
 
       <div className="card">
         <h2>Zutaten</h2>
-        {recipe.items.length ? (
-          <table className="rt items">
-            <thead>
-              <tr><th>Zutat</th><th className="num">Menge</th><th>Einheit</th><th className="num">Kosten</th><th /></tr>
-            </thead>
-            <tbody>
-              {recipe.items.map((item, k) => {
-                const ing = ingredients.get(item.ingredientId)
-                return (
-                  <tr key={k}>
-                    <td data-l="Zutat" className="wide">
-                      <select aria-label="Zutat" value={ing ? item.ingredientId : ''}
-                        onChange={(e) => edit((r) => { r.items[k].ingredientId = e.target.value })}>
-                        {!ing && <option value="" disabled>{item.ingredientId ? '— gelöschte Zutat —' : 'Bitte wählen …'}</option>}
-                        {sortedIngredients.map((i) => <option key={i.id} value={i.id}>{i.name || 'Ohne Namen'}</option>)}
-                      </select>
-                    </td>
-                    <td data-l="Menge">
-                      <NumberInput aria-label="Menge" value={item.amount} onValueChange={(v) => edit((r) => { r.items[k].amount = v })} />
-                    </td>
-                    <td data-l="Einheit">{ing?.unit ?? '–'}</td>
-                    <td className="num strong" data-l="Kosten">{formatEuro(ingredientCost(ing, item.amount))}</td>
-                    <td>
-                      <button className="x" type="button" aria-label="Zutat entfernen"
-                        onClick={() => edit((r) => { r.items.splice(k, 1) })}>✕</button>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        ) : <p className="empty">Noch keine Zutaten.</p>}
-        <div className="btns">
-          <button className="pri" type="button" onClick={() => edit((r) => { r.items.push({ ingredientId: '', amount: 0 }) })}>+ Zutat</button>
-          <Link className="textlink" to="/zutaten">Zutatenliste &amp; Preise bearbeiten</Link>
-        </div>
+        <ItemsTable items={recipe.items} empty="Noch keine Zutaten."
+          onChange={(fn, undo) => update((d) => {
+            const r = findRecipe(d, recipe.id)
+            if (r) fn(r.items)
+          }, { undo })} />
+        <p className="tight"><Link className="textlink" to="/zutaten">Zutatenliste &amp; Preise bearbeiten</Link></p>
         <div className="sum">
-          Kosten bei Grundgröße (Ø {formatNumber(recipe.diameter, 1)} × {formatNumber(recipe.height, 1)} cm):{' '}
+          Kosten bei Grundgröße ({describeShape(base)}):{' '}
           <b data-testid="recipe-cost">{formatEuro(recipeCost(recipe, ingredients))}</b>
           <br />
           <span className="hint">
@@ -202,12 +187,9 @@ function RecipeEditor({ recipe }: { recipe: Recipe }) {
             navigate(`/rezepte/${id}`)
           }}>Duplizieren</button>
           <button className="danger" type="button" onClick={() => {
-            const usage = usedIn.length
-              ? `\n\nEs wird in ${usedIn.length} Torte(n) verwendet und dort entfernt: ${usedIn.map((c) => c.name).join(', ')}`
-              : ''
-            if (!window.confirm(`„${recipe.name || 'Ohne Namen'}" löschen?${usage}`)) return
             navigate('/rezepte', { replace: true })
-            update((d) => deleteRecipe(d, recipe.id))
+            const usage = usedIn.length ? ` und aus ${usedIn.length} Torte(n) entfernt` : ''
+            update((d) => deleteRecipe(d, recipe.id), { undo: `„${recipe.name || 'Ohne Namen'}“ gelöscht${usage}` })
           }}>Grundrezept löschen</button>
         </div>
       </div>

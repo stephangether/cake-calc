@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router'
 import { AppBar } from './components/AppBar'
 import { TabBar } from './components/TabBar'
+import { UndoToast } from './components/UndoToast'
 import type { AppState } from './domain/types'
 import { BackupPage } from './pages/BackupPage'
 import { CakeDetailPage } from './pages/cake/CakeDetailPage'
@@ -27,6 +28,7 @@ export function AppShell() {
         <Route path="*" element={<Navigate to="/torte" replace />} />
       </Routes>
       <TabBar />
+      <UndoToast />
     </div>
   )
 }

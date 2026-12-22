@@ -26,7 +26,7 @@ describe('normalizeData', () => {
     expect(d.recipes[0].items).toEqual([{ ingredientId: 'i1', amount: 180 }, { ingredientId: 'i2', amount: 6 }])
     expect(d.recipes[1].scaling).toBe('surface')
     expect(d.cakes[0]).toMatchObject({ portions: 12, ovenMinutes: 35, kwhPrice: 0.3, packaging: 2.5, decoration: 3, laborHours: 3, hourlyRate: 12, marginPercent: 20, roundToHalf: false })
-    expect(d.cakes[0].tiers[0]).toEqual({ id: 't1', shape: 'rect', diameter: 26, length: 30, width: 20, height: 6, parts: [{ recipeId: 'r1', percent: 50 }] })
+    expect(d.cakes[0].tiers[0]).toEqual({ id: 't1', shape: 'rect', diameter: 26, length: 30, width: 20, height: 6, parts: [{ recipeId: 'r1', percent: 50 }], items: [] })
   })
 
   it('ist idempotent für das aktuelle Format', () => {
@@ -119,5 +119,14 @@ describe('defaultPieceWeight', () => {
     ['Zitrone', 'Stk', 0],
   ] as const)('%s (%s) → %d g', (name, unit, expected) => {
     expect(defaultPieceWeight(name, unit)).toBe(expected)
+  })
+})
+
+describe('Form der Grundgröße', () => {
+  const load = (recipe: object) => toAppData({ ingredients: [], recipes: [recipe], cakes: [] }).recipes[0]
+
+  it('liest ältere Rezepte als rund und behält Blechmaße', () => {
+    expect(load({ diameter: 24, height: 6 })).toMatchObject({ shape: 'round', diameter: 24, length: 24, width: 24 })
+    expect(load({ shape: 'sheet', length: 40, width: 30, height: 4 })).toMatchObject({ shape: 'sheet', length: 40, width: 30 })
   })
 })

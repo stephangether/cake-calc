@@ -10,9 +10,9 @@ const MAX_HEIGHT = 150
 export function CakeSketch({ tiers, tone = 'dark' }: { tiers: Tier[]; tone?: 'dark' | 'light' }) {
   const boxes = tiers
     .map((t) => ({
-      w: t.shape === 'rect' ? Math.max(t.length, t.width) : t.diameter,
+      w: t.shape !== 'round' ? Math.max(t.length, t.width) : t.diameter,
       h: t.height,
-      rect: t.shape === 'rect',
+      rect: t.shape !== 'round',
     }))
     .filter((b) => b.w > 0 && b.h > 0)
   if (!boxes.length) return null

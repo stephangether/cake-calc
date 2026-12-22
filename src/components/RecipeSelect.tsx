@@ -1,4 +1,4 @@
-import { formatNumber } from '../domain/format'
+import { describeBase, recipeShape } from '../domain/geometry'
 import { CATEGORIES, type Recipe } from '../domain/types'
 
 interface Props {
@@ -27,7 +27,7 @@ export function RecipeSelect({ recipes, value, onChange, ...rest }: Props) {
           <optgroup key={cat} label={cat}>
             {list.map((r) => (
               <option key={r.id} value={r.id}>
-                {r.name || 'Ohne Namen'} ({formatNumber(r.diameter, 1)} × {formatNumber(r.height, 1)} cm)
+                {r.name || 'Ohne Namen'} ({describeBase(recipeShape(r))})
               </option>
             ))}
           </optgroup>

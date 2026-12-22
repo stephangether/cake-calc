@@ -1,11 +1,13 @@
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router'
 import { Field } from '../../components/Field'
+import { Help } from '../../components/Help'
 import { NumberInput } from '../../components/NumberInput'
 import { PriceTag } from '../../components/PriceTag'
 import { addTier, deleteCake, duplicateCake, findCake } from '../../domain/actions'
 import { createId } from '../../domain/factories'
 import { formatAmount, formatEuro, formatNumber } from '../../domain/format'
+import { isSheetCake, tierNames } from '../../domain/geometry'
 import { calculateCake } from '../../domain/pricing'
 import { cakeSummary } from '../../domain/summary'
 import type { Cake, CakeNumberField } from '../../domain/types'
@@ -31,6 +33,7 @@ export function CalculationView({ cake }: { cake: Cake }) {
   const { state, update } = useStore()
   const navigate = useNavigate()
   const calc = useMemo(() => calculateCake(cake, state), [cake, state])
+  const sheet = isSheetCake(cake)
 
   const duplicate = () => {
     const id = createId()
@@ -38,9 +41,8 @@ export function CalculationView({ cake }: { cake: Cake }) {
     navigate(`/torte/${id}`)
   }
   const remove = () => {
-    if (!window.confirm(`„${cake.name || 'Ohne Namen'}" wirklich löschen?`)) return
     navigate('/torte', { replace: true })
-    update((d) => deleteCake(d, cake.id))
+    update((d) => deleteCake(d, cake.id), { undo: `„${cake.name || 'Ohne Namen'}“ gelöscht` })
   }
 
   const edit = (fn: (c: Cake) => void) =>
@@ -58,15 +60,15 @@ export function CalculationView({ cake }: { cake: Cake }) {
     <main className="grid">
       <div>
         <section className="card">
-          <h2>Torte</h2>
+          <h2>{sheet ? 'Blechkuchen' : 'Torte'}</h2>
           <div className="row">
-            <Field label="Name der Torte">
+            <Field label={sheet ? 'Name' : 'Name der Torte'}>
               {(id) => <input id={id} type="text" value={cake.name} onChange={(e) => edit((c) => { c.name = e.target.value })} />}
             </Field>
             {numberField(['portions', 'Stücke / Portionen'])}
           </div>
           <p className="hint tight">
-            Richtwert nach Volumen: ca. {calc.suggestedPortions} Stück.{' '}
+            Richtwert nach {sheet ? 'Fläche' : 'Volumen'}: ca. {calc.suggestedPortions} Stück.{' '}
             {cake.portions !== calc.suggestedPortions && (
               <button className="link" type="button" onClick={() => edit((c) => { c.portions = calc.suggestedPortions })}>
                 übernehmen
@@ -76,22 +78,22 @@ export function CalculationView({ cake }: { cake: Cake }) {
         </section>
 
         <section className="card">
-          <h2>Stockwerke</h2>
-          <p className="hint">
-            Jedes Grundrezept wird von seiner Grundgröße auf den Stock umgerechnet – Böden und Cremes nach Volumen,
-            Überzüge nach Oberfläche. Mit „Menge %" passt du an, z. B. 50 % für eine halbe Creme-Schicht.
-          </p>
+          <h2>{sheet ? 'Bleche' : 'Stockwerke'}</h2>
+          <Help summary="Wie wird umgerechnet?">
+            Jedes Grundrezept wird von seiner Grundgröße auf {sheet ? 'das Blech' : 'den Stock'} umgerechnet – Böden und
+            Cremes nach Volumen, Überzüge nach Oberfläche. Mit „Menge %" passt du an, z. B. 50 % für eine halbe Creme-Schicht.
+          </Help>
           {cake.tiers.map((tier, i) => (
             <TierCard key={tier.id} cakeId={cake.id} tier={tier} index={i} count={cake.tiers.length}
-              calc={calc.tiers[i]} recipes={state.recipes} />
+              calc={calc.tiers[i]} recipes={state.recipes} name={tierNames(cake, [i])} sheet={sheet} />
           ))}
-          {!cake.tiers.length && <p className="empty">Noch kein Stockwerk – füge eines hinzu.</p>}
-          <button className="pri" type="button" onClick={() => update((d) => addTier(d, cake.id))}>+ Stockwerk</button>
+          {!cake.tiers.length && <p className="empty">{'Noch nichts angelegt – füge ein Stockwerk hinzu.'}</p>}
+          <button className="pri" type="button" onClick={() => update((d) => addTier(d, cake.id))}>{sheet ? '+ Blech' : '+ Stockwerk'}</button>
         </section>
 
         <section className="card">
           <h2>Zutatenbedarf</h2>
-          <p className="hint">Alle Stockwerke zusammen – gleichzeitig deine Einkaufsliste.</p>
+          <p className="hint">Alles zusammen – gleichzeitig deine Einkaufsliste.</p>
           <table className="need">
             <thead>
               <tr><th>Zutat</th><th className="num">Menge</th><th className="num">Einkauf</th><th className="num">Kosten</th></tr>
@@ -106,7 +108,7 @@ export function CalculationView({ cake }: { cake: Cake }) {
                 </tr>
               ))}
               {!calc.needs.length && (
-                <tr><td colSpan={4} className="empty">Noch keine Zutaten – füge den Stockwerken Grundrezepte hinzu.</td></tr>
+                <tr><td colSpan={4} className="empty">Noch keine Zutaten – füge oben Grundrezepte hinzu.</td></tr>
               )}
             </tbody>
             {calc.needs.length > 0 && (
@@ -133,10 +135,10 @@ export function CalculationView({ cake }: { cake: Cake }) {
         </section>
 
         <section className="card">
-          <h2>Torte verwalten</h2>
+          <h2>{sheet ? 'Blechkuchen' : 'Torte'} verwalten</h2>
           <div className="btns">
             <button type="button" onClick={duplicate}>Duplizieren</button>
-            <button className="danger" type="button" onClick={remove}>Torte löschen</button>
+            <button className="danger" type="button" onClick={remove}>{sheet ? 'Blechkuchen' : 'Torte'} löschen</button>
           </div>
         </section>
       </div>

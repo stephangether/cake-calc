@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { newCake, newIngredient, newRecipe, newTier } from './factories'
-import { bakingPlan, batchCount, describeTiers, instructionSteps, massOf } from './plan'
+import { bakingPlan, batchCount, instructionSteps, massOf } from './plan'
 import type { AppData } from './types'
 
 const flour = newIngredient({ name: 'Mehl', unit: 'g' })
@@ -114,12 +114,5 @@ describe('bakingPlan', () => {
 describe('instructionSteps', () => {
   it('macht aus Zeilen Schritte und entfernt Nummern und Aufzählungszeichen', () => {
     expect(instructionSteps('1. Vorheizen\n\n- Rühren\n• Backen\n3) Kühlen\n  ')).toEqual(['Vorheizen', 'Rühren', 'Backen', 'Kühlen'])
-  })
-})
-
-describe('describeTiers', () => {
-  it('nummeriert Stöcke ab 1', () => {
-    expect(describeTiers([0])).toBe('Stock 1')
-    expect(describeTiers([0, 2])).toBe('Stock 1 + 3')
   })
 })

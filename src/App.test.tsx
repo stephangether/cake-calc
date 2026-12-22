@@ -80,13 +80,14 @@ describe('Tortenübersicht', () => {
     expect(screen.getByLabelText('Name der Torte')).toHaveValue('Neue Torte')
   })
 
-  it('löscht eine Torte nach Bestätigung und kehrt zur Übersicht zurück', async () => {
+  it('löscht eine Torte sofort und kann das rückgängig machen', async () => {
     const user = renderApp()
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     await openCake(user)
     await user.click(screen.getByRole('button', { name: 'Torte löschen' }))
     expect(screen.queryByRole('link', { name: /Erdbeer-Sahnetorte/ })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Hochzeitstorte/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Rückgängig' }))
+    expect(screen.getByRole('link', { name: /Erdbeer-Sahnetorte/ })).toBeInTheDocument()
   })
 
   it('leitet bei unbekannter Torte zur Übersicht', () => {
@@ -201,15 +202,14 @@ describe('Grundrezepte', () => {
     expect(euro(screen.getByTestId('recipe-cost').textContent)).toBeGreaterThan(before)
   })
 
-  it('löscht ein Rezept erst nach Bestätigung', async () => {
+  it('löscht ein Rezept mit Hinweis auf betroffene Torten, rückgängig machbar', async () => {
     const user = renderApp('#/rezepte')
     await user.click(screen.getByRole('link', { name: /Mascarpone-Creme/ }))
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
     await user.click(screen.getByRole('button', { name: 'Grundrezept löschen' }))
-    expect(screen.getByLabelText('Name')).toHaveValue('Mascarpone-Creme')
-    await user.click(screen.getByRole('button', { name: 'Grundrezept löschen' }))
-    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining('in 1 Torte(n) verwendet'))
     expect(screen.queryByRole('link', { name: /Mascarpone-Creme/ })).not.toBeInTheDocument()
+    expect(screen.getByText(/aus 1 Torte\(n\) entfernt/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Rückgängig' }))
+    expect(screen.getByRole('link', { name: /Mascarpone-Creme/ })).toBeInTheDocument()
   })
 })
 
@@ -279,5 +279,114 @@ describe('Sichern', () => {
     await user.upload(screen.getByLabelText('Datei auswählen'), new File(['{kaputt'], 'x.json', { type: 'application/json' }))
     await user.click(screen.getByRole('button', { name: 'Importieren' }))
     expect(await screen.findByText('Die Datei ist keine gültige JSON-Datei.')).toBeInTheDocument()
+  })
+})
+
+describe('Zutaten ins Rezept', () => {
+  const names = () => screen.getAllByLabelText('Zutat').map((s) => (s as HTMLSelectElement).selectedOptions[0].textContent)
+
+  async function newRecipeDialog() {
+    const user = renderApp('#/rezepte')
+    await user.click(screen.getByRole('button', { name: '+ Neues Grundrezept' }))
+    await user.click(screen.getByRole('button', { name: '+ Zutaten' }))
+    return { user, dialog: screen.getByRole('dialog', { name: 'Zutaten hinzufügen' }) }
+  }
+
+  it('fügt mehrere auf einmal hinzu, springt mit Enter weiter und sortiert um', async () => {
+    const { user, dialog } = await newRecipeDialog()
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Mehl' }))
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Butter' }))
+    await user.click(within(dialog).getByRole('button', { name: '2 hinzufügen' }))
+    expect(names()).toEqual(['Mehl', 'Butter'])
+
+    const [first, second] = screen.getAllByLabelText('Menge')
+    expect(first).toHaveFocus()
+    await user.keyboard('200{Enter}') // die vorbelegte 0 ist markiert
+    expect(second).toHaveFocus()
+    await user.keyboard('100{Enter}')
+    expect(screen.getByRole('dialog', { name: 'Zutaten hinzufügen' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Abbrechen' }))
+
+    screen.getByRole('button', { name: 'Butter verschieben' }).focus()
+    await user.keyboard('{ArrowUp}')
+    expect(names()).toEqual(['Butter', 'Mehl'])
+    expect(screen.getByRole('button', { name: 'Butter verschieben' })).toHaveFocus()
+    expect(screen.getAllByLabelText('Menge').map((i) => (i as HTMLInputElement).value)).toEqual(['100', '200'])
+  })
+
+  it('legt eine fehlende Zutat direkt im Dialog an und wählt sie aus', async () => {
+    const { user } = await newRecipeDialog()
+    await user.type(screen.getByLabelText('Zutat suchen'), 'Marzipan{Enter}')
+    const form = screen.getByRole('dialog', { name: 'Neue Zutat' })
+    expect(within(form).getByLabelText('Name')).toHaveValue('Marzipan')
+    await user.type(within(form).getByLabelText('Packung €'), '2,49')
+    await user.type(within(form).getByLabelText('Packung Menge'), '200')
+    await user.click(within(form).getByRole('button', { name: 'Anlegen' }))
+    await user.click(screen.getByRole('button', { name: '1 hinzufügen' }))
+    expect(names()).toEqual(['Marzipan'])
+  })
+})
+
+describe('Blechkuchen', () => {
+  it('lässt sich aus der Übersicht anlegen', async () => {
+    const user = renderApp()
+    await user.click(screen.getByRole('button', { name: /Neuer Blechkuchen/ }))
+    const tier = screen.getByRole('region', { name: 'Blech' })
+    expect(within(tier).getByLabelText('Höhe (cm)')).toHaveValue('2')
+    expect(screen.getByRole('button', { name: '+ Blech' })).toBeInTheDocument()
+    expect(within(tier).getByLabelText('Form')).toHaveValue('sheet')
+    expect(within(tier).getByLabelText('Länge (cm)')).toHaveValue('40')
+    expect(screen.getByLabelText('Stücke / Portionen')).toHaveValue('24')
+  })
+})
+
+describe('Abhaken im Backplan', () => {
+  it('merkt sich Häkchen beim Verlassen und setzt sie zurück', async () => {
+    const user = renderApp()
+    await openCake(user)
+    await user.click(screen.getByRole('link', { name: 'Backplan' }))
+    await user.click(screen.getAllByRole('checkbox', { name: 'Mehl' })[0])
+    await user.click(screen.getByRole('link', { name: 'Kalkulation' }))
+    await user.click(screen.getByRole('link', { name: 'Backplan' }))
+    expect(screen.getAllByRole('checkbox', { name: 'Mehl' })[0]).toBeChecked()
+    await user.click(screen.getByRole('button', { name: 'Häkchen zurücksetzen' }))
+    expect(screen.getAllByRole('checkbox', { name: 'Mehl' })[0]).not.toBeChecked()
+  })
+})
+
+describe('Zutatenliste am iPhone', () => {
+  it('bearbeitet und löscht im Dialog', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
+    const user = renderApp('#/zutaten')
+    await user.click(screen.getByRole('button', { name: /^Butter/ }))
+    const price = screen.getByLabelText('Packung €')
+    await user.clear(price)
+    await user.type(price, '5')
+    await user.click(screen.getByRole('button', { name: 'Speichern' }))
+    expect(screen.getByRole('button', { name: /^Butter/ })).toHaveTextContent('20,00')
+
+    await user.click(screen.getByRole('button', { name: /^Butter/ }))
+    await user.click(screen.getByRole('button', { name: 'Löschen' }))
+    expect(screen.queryByRole('button', { name: /^Butter/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Rückgängig' }))
+    expect(screen.getByRole('button', { name: /^Butter/ })).toBeInTheDocument()
+    vi.unstubAllGlobals()
+  })
+})
+
+describe('Einzelne Zutat im Stock', () => {
+  it('lässt sich ohne Grundrezept hinzufügen und erhöht den Preis', async () => {
+    const user = renderApp()
+    await openCake(user)
+    const before = total()
+    const tier = screen.getByRole('region', { name: 'Stock 1' })
+    await user.click(within(tier).getByRole('button', { name: '+ Zutaten' }))
+    const dialog = screen.getByRole('dialog', { name: 'Zutaten hinzufügen' })
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Schlagobers' }))
+    await user.click(within(dialog).getByRole('button', { name: '1 hinzufügen' }))
+    await user.keyboard('500')
+    expect(total()).toBeGreaterThan(before)
+    await user.click(screen.getByRole('link', { name: 'Backplan' }))
+    expect(screen.getByRole('article', { name: /Weitere Zutaten/ })).toHaveTextContent('500 ml')
   })
 })

@@ -85,6 +85,8 @@ body {
 .card { border-top: 1px solid var(--line); padding: 22px 0; }
 .card:first-child { border-top: 0; padding-top: 0; }
 .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+/* Felder einer Zeile stehen auf einer Linie, auch wenn eine Beschriftung umbricht */
+.row > div { display: flex; flex-direction: column; justify-content: flex-end; }
 .full { grid-column: 1 / -1; }
 .spaced { margin-top: 16px; }
 .spaced-b { margin-bottom: 14px; }
@@ -130,6 +132,54 @@ td.wide { width: 40%; }
 .need tfoot td { font-weight: 700; }
 .pill { display: inline-block; white-space: nowrap; font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; color: var(--mute); }
 
+/* ---------- Zutaten im Rezept ---------- */
+.items td.grip { width: 44px; padding-left: 0; }
+.items button.drag { width: 44px; padding: 0; border: 0; background: none; color: var(--mute); font-size: 20px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.items tr.dragging { background: var(--sugar); }
+.items tr.dragging button.drag { cursor: grabbing; }
+
+/* Im Stock: Grundrezepte und einzelne Zutaten in denselben Spalten */
+@media (min-width: 601px) {
+  .tier table.rt { table-layout: fixed; }
+  .tier .rt th:nth-last-child(1) { width: 56px; }
+  .tier .rt th:nth-last-child(2) { width: 84px; }
+  .tier .rt th:nth-last-child(3) { width: 64px; }
+  .tier .rt th:nth-last-child(4) { width: 96px; }
+  .tier .items th:first-child { width: 44px; }
+  .tier .parts td:first-child, .tier .parts th:first-child { width: auto; padding-left: 50px; } /* Platz des Ziehgriffs */
+}
+
+/* ---------- Auswahl-Dialog ---------- */
+.dialog {
+  /* fast bildschirmfüllend; ohne max-* begrenzt der Browser Dialoge zusätzlich */
+  width: min(760px, calc(100vw - 12px)); max-width: none;
+  height: calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-height: none;
+  padding: 0; border: 1px solid var(--line); border-radius: 18px; background: var(--bg); color: var(--ink);
+}
+.dialog::backdrop { background: rgba(30, 10, 15, 0.45); }
+.dialog-body { display: flex; flex-direction: column; gap: 12px; height: 100%; padding: 18px; }
+.picker-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; margin: 0; padding: 0; }
+.picker-list label { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 0; padding: 6px 4px; border-bottom: 1px solid var(--line); color: var(--ink); font-size: 16px; cursor: pointer; }
+.picker-list label span:first-of-type { flex: 1; }
+.dialog .btns { justify-content: flex-end; margin: auto 0 0; }
+.dialog .btns .start { margin-right: auto; }
+.dialog form { display: flex; flex-direction: column; gap: 12px; height: 100%; overflow-y: auto; }
+
+/* ---------- Zutatenliste (schmal) ---------- */
+.ing-list { list-style: none; margin: 0; padding: 0; }
+.ing-list button { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 10px; min-height: 48px; padding: 8px 4px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; text-align: left; }
+.ing-list span:last-child { color: var(--mute); font-size: 14px; white-space: nowrap; }
+
+/* ---------- Hilfetexte, Meldungen ---------- */
+.help { margin-bottom: 8px; }
+.help summary { display: flex; align-items: center; gap: 6px; min-height: 44px; color: var(--rasp); font-size: 14px; cursor: pointer; list-style: none; }
+.help summary::-webkit-details-marker { display: none; }
+.help summary::after { content: '▾'; }
+.help[open] summary::after { content: '▴'; }
+.toast-area { position: fixed; left: 0; right: 0; bottom: calc(80px + env(safe-area-inset-bottom)); display: flex; justify-content: center; padding: 0 12px; pointer-events: none; z-index: 10; }
+.toast { display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 16px; border-radius: 14px; background: var(--ink); color: var(--bg); box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.5); pointer-events: auto; font-size: 15px; }
+.toast button { flex: none; background: var(--bg); color: var(--rasp); border-color: var(--bg); font-weight: 600; }
+
 /* ---------- Stockwerke ---------- */
 .tier { border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
 .thead { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
@@ -158,6 +208,7 @@ td.wide { width: 40%; }
 .bar .t span:last-child { white-space: nowrap; }
 .bar .m { height: 8px; background: rgba(255, 255, 255, 0.22); border-radius: 4px; overflow: hidden; margin-top: 3px; }
 .bar .m i { display: block; height: 100%; background: #fff; border-radius: 4px; transition: width 0.35s; }
+.tag button.tag-toggle { display: none; }
 .tag button { background: #fff; color: #8c0f38; border-color: #fff; font-weight: 600; width: 100%; margin-top: 18px; }
 .note { font-size: 13px; opacity: 0.85; margin-top: 10px; min-height: 1em; }
 
@@ -211,9 +262,13 @@ td.wide { width: 40%; }
 .facts li { display: inline-flex; align-items: center; gap: 6px; background: var(--sugar); border-radius: 999px; padding: 4px 12px; font-size: 14px; }
 .facts li.warn { background: var(--rasp); color: var(--rasp-ink); }
 .plan-ingredients { margin: 4px 0 12px; }
-.plan-ingredients td { border-top: 1px solid var(--line); padding: 6px; }
-.steps { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
-.steps li { padding-left: 4px; }
+.plan-ingredients td { border-top: 1px solid var(--line); padding: 0 6px; }
+.tick { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0; color: var(--ink); font-size: 16px; cursor: pointer; }
+.done .tick span, .done td.num { text-decoration: line-through; color: var(--mute); }
+.steps { margin: 0; padding-left: 26px; display: grid; gap: 2px; }
+.steps li { padding-left: 2px; }
+.steps li::marker { color: var(--mute); }
+.steps .tick { align-items: flex-start; padding: 8px 0; }
 .note-box { margin: 12px 0 0; padding: 10px 14px; border-left: 3px solid var(--rasp); background: var(--sugar); border-radius: 0 10px 10px 0; font-size: 14px; }
 .warn-text { color: var(--rasp); }
 textarea.tall { min-height: 160px; }
@@ -226,7 +281,19 @@ textarea.tall { min-height: 160px; }
 @media (prefers-reduced-motion: reduce) { .bar .m i { transition: none; } }
 @media (max-width: 899px) {
   .grid, .split { grid-template-columns: minmax(0, 1fr); }
-  .tag { position: relative; top: 0; order: -1; }
+  /* Flex statt Grid, damit die Preisleiste beim Scrollen oben kleben bleibt */
+  .grid { display: flex; flex-direction: column; }
+  .tag { order: -1; top: 0; z-index: 2; align-self: stretch; padding: 10px 16px; margin-bottom: -8px; border-radius: 14px; }
+  .tag::before, .tag .tag-wide { display: none; }
+  .tag-head { display: flex; align-items: center; gap: 14px; }
+  .tag .big { font-size: 28px; margin: 0; }
+  .tag .sub { border: 0; margin: 0; padding: 0; }
+  .tag .sub b { font-size: 17px; }
+  .tag button.tag-toggle { display: block; width: auto; margin: 0 0 0 auto; padding: 8px 4px; background: none; border: 0; color: inherit; white-space: nowrap; }
+  .tag:not(.open) .tag-more { display: none; }
+  .tag.open { max-height: calc(100dvh - 190px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto; }
+  .tag.open .tag-head { flex-wrap: wrap; }
+  .tag.open .sub { order: 1; width: 100%; }
   /* iPhone: entweder Liste oder Rezept */
   .split .detail { display: none; }
   .split.detail-open .detail { display: block; }
@@ -238,7 +305,7 @@ textarea.tall { min-height: 160px; }
   html, body { position: static; overflow: visible; height: auto; }
   .app { display: block; height: auto; }
   .content { overflow: visible; }
-  .appbar, .tabbar, .subnav, .plan-intro, .no-print { display: none !important; }
+  .appbar, .tabbar, .subnav, .plan-intro, .toast-area, .no-print { display: none !important; }
   .plan-step { border-color: #ccc; }
   .step-no { background: #000; }
 }
@@ -257,4 +324,18 @@ textarea.tall { min-height: 160px; }
   .rt td:first-child { grid-column: 1 / -1; }
   .rt td::before { content: attr(data-l); display: block; font-size: 12px; color: var(--mute); }
   .rt td:last-child { justify-self: end; align-self: end; }
+  /* Rezepte und Zutaten kompakt in zwei Zeilen, in beiden Tabellen dieselben Spalten */
+  .rt.items tr, .rt.parts tr { grid-template-columns: 32px minmax(0, 1fr) 64px 68px; align-items: center; }
+  .items button.drag { width: 32px; }
+  .tier { padding: 16px 10px; }
+  .rt.items tr { grid-template-areas: 'grip name name del' 'grip amount unit cost'; }
+  .rt.parts tr { grid-template-areas: '. name name del' '. amount unit cost'; }
+  .rt.items td::before, .rt.parts td::before { content: none; }
+  .rt.items td.grip { grid-area: grip; }
+  .rt.items td.wide, .rt.parts td.wide { grid-area: name; }
+  .rt.items td.amount, .rt.parts td.amount { grid-area: amount; }
+  .rt.items td.unit, .rt.parts td.unit { grid-area: unit; text-align: left; white-space: nowrap; }
+  .rt.parts td.unit::before { content: '% '; display: inline; color: inherit; font-size: inherit; }
+  .rt.items td.strong, .rt.parts td.strong { grid-area: cost; text-align: right; }
+  .rt.items td:last-child, .rt.parts td:last-child { grid-area: del; align-self: center; }
 }

@@ -1,27 +1,34 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { Field } from '../../components/Field'
+import { Help } from '../../components/Help'
 import { OvenIcon, PrinterIcon } from '../../components/Icons'
 import { NumberInput } from '../../components/NumberInput'
 import { formatAmount, formatNumber } from '../../domain/format'
-import { describeShape } from '../../domain/geometry'
-import { bakingPlan, describeTiers, instructionSteps, type PlanStep } from '../../domain/plan'
+import { describeShape, recipeShape, tierNames } from '../../domain/geometry'
+import { bakingPlan, instructionSteps, type PlanStep } from '../../domain/plan'
 import type { Cake } from '../../domain/types'
 import { useStore } from '../../state/useStore'
+import { useProgress } from './useProgress'
+import { useWakeLock } from './useWakeLock'
 
 export function BakingPlanView({ cake }: { cake: Cake }) {
   const { state, update } = useStore()
   const steps = bakingPlan(cake, state)
+  const { done, toggle, reset } = useProgress(cake.id)
+  const [awake, setAwake] = useState(true)
+  useWakeLock(awake)
 
   return (
     <main className="page">
       <div className="col wide">
         <section className="card plan-intro">
           <h2>Backplan</h2>
-          <p className="hint">
-            Böden werden für jeden Stock einzeln gerührt und gebacken. Füllungen, Cremes und Überzüge werden für die
-            ganze Torte zusammen zubereitet. Passt die Menge nicht in die Rührschüssel, wird auf mehrere Rührgänge
-            aufgeteilt.
-          </p>
+          <Help summary="Wie entsteht der Plan?">
+            Böden werden für jeden Stock bzw. jedes Blech einzeln gerührt und gebacken. Füllungen, Cremes und Überzüge
+            werden zusammen zubereitet. Passt die Menge nicht in die Rührschüssel, wird auf mehrere Rührgänge aufgeteilt.
+            Erledigte Zutaten und Schritte kannst du abhaken.
+          </Help>
           <div className="row">
             <Field label="Rührschüssel: max. Teig pro Rührgang (g)">
               {(id) => (
@@ -36,16 +43,33 @@ export function BakingPlanView({ cake }: { cake: Cake }) {
             </div>
           </div>
           <p className="hint tight">Gilt für alle Torten. Einzelne Grundrezepte können einen eigenen Wert haben (z. B. aufgeschlagener Biskuit).</p>
+          <div className="btns">
+            {'wakeLock' in navigator && (
+              <label className="check">
+                <input type="checkbox" checked={awake} onChange={(e) => setAwake(e.target.checked)} />
+                Bildschirm eingeschaltet lassen
+              </label>
+            )}
+            {done.size > 0 && <button type="button" onClick={reset}>Häkchen zurücksetzen</button>}
+          </div>
         </section>
 
-        {steps.map((step, i) => <PlanCard key={step.key} step={step} number={i + 1} />)}
+        {steps.map((step, i) => <PlanCard key={step.key} cake={cake} step={step} number={i + 1} done={done} onToggle={toggle} />)}
         {!steps.length && <p className="empty">Noch keine Grundrezepte in den Stockwerken – füge in der Kalkulation welche hinzu.</p>}
       </div>
     </main>
   )
 }
 
-function PlanCard({ step, number }: { step: PlanStep; number: number }) {
+interface CardProps {
+  cake: Cake
+  step: PlanStep
+  number: number
+  done: Set<string>
+  onToggle: (key: string) => void
+}
+
+function PlanCard({ cake, step, number, done, onToggle }: CardProps) {
   const { recipe, tier, batches } = step
   const instructions = instructionSteps(recipe.instructions)
   const sizeDiffers = Math.abs(step.factor - 1) > 0.05
@@ -55,31 +79,33 @@ function PlanCard({ step, number }: { step: PlanStep; number: number }) {
       <header>
         <span className="step-no" aria-hidden="true">{number}</span>
         <div>
-          <span className="pill">{recipe.category}</span>
+          {!step.extra && <span className="pill">{recipe.category}</span>}
           <h3>{recipe.name || 'Ohne Namen'}</h3>
           <p className="meta">
-            {tier
-              ? <>{describeTiers(step.tierIndexes)} · Form {describeShape(tier)}</>
-              : <>für {describeTiers(step.tierIndexes)} · zusammen zubereiten</>}
+            {step.extra ? tierNames(cake, step.tierIndexes) : tier
+              ? <>{tierNames(cake, step.tierIndexes)} · Form {describeShape(tier)}</>
+              : <>für {tierNames(cake, step.tierIndexes)} · zusammen zubereiten</>}
           </p>
         </div>
       </header>
 
-      <ul className="facts">
-        <li>Menge <b>× {formatNumber(step.factor, 2)}</b></li>
-        {step.mass > 0 && <li>≈ <b>{formatNumber(step.mass)} g</b> Teig/Masse</li>}
-        <li className={batches > 1 ? 'warn' : undefined}>
-          <b>{batches} {batches === 1 ? 'Rührgang' : 'Rührgänge'}</b>
-          {batches > 1 && <> à ≈ {formatNumber(step.mass / batches)} g</>}
-        </li>
-        {recipe.ovenTemperature > 0 && (
-          <li><OvenIcon /> <b>{formatNumber(recipe.ovenTemperature)} °C</b>{recipe.bakeMinutes > 0 && <> · ca. {formatNumber(recipe.bakeMinutes)} min</>}</li>
-        )}
-      </ul>
+      {!step.extra && (
+        <ul className="facts">
+          <li>Menge <b>× {formatNumber(step.factor, 2)}</b></li>
+          {step.mass > 0 && <li>≈ <b>{formatNumber(step.mass)} g</b> Teig/Masse</li>}
+          <li className={batches > 1 ? 'warn' : undefined}>
+            <b>{batches} {batches === 1 ? 'Rührgang' : 'Rührgänge'}</b>
+            {batches > 1 && <> à ≈ {formatNumber(step.mass / batches)} g</>}
+          </li>
+          {recipe.ovenTemperature > 0 && (
+            <li><OvenIcon /> <b>{formatNumber(recipe.ovenTemperature)} °C</b>{recipe.bakeMinutes > 0 && <> · ca. {formatNumber(recipe.bakeMinutes)} min</>}</li>
+          )}
+        </ul>
+      )}
 
       {recipe.ovenTemperature > 0 && sizeDiffers && tier && (
         <p className="hint">
-          Die Backzeit gilt für die Grundgröße Ø {formatNumber(recipe.diameter, 1)} cm × {formatNumber(recipe.height, 1)} cm –
+          Die Backzeit gilt für die Grundgröße {describeShape(recipeShape(recipe))} –
           bei dieser Form länger bzw. kürzer, Stäbchenprobe machen.
         </p>
       )}
@@ -89,12 +115,21 @@ function PlanCard({ step, number }: { step: PlanStep; number: number }) {
           <tr><th>{batches > 1 ? `Zutaten je Rührgang (${batches}×)` : 'Zutaten'}</th><th className="num">Menge</th></tr>
         </thead>
         <tbody>
-          {step.lines.map((l) => (
-            <tr key={l.ingredient.id}>
-              <td>{l.ingredient.name}</td>
-              <td className="num">{formatAmount(l.amount, l.ingredient.unit)}</td>
-            </tr>
-          ))}
+          {step.lines.map((l) => {
+            // Menge im Schlüssel: ändert sie sich, ist die Zutat wieder offen
+            const key = `${step.key}|z|${l.ingredient.id}|${Math.round(l.amount * 10)}`
+            return (
+              <tr key={l.ingredient.id} className={done.has(key) ? 'done' : undefined}>
+                <td>
+                  <label className="tick">
+                    <input type="checkbox" checked={done.has(key)} onChange={() => onToggle(key)} />
+                    <span>{l.ingredient.name}</span>
+                  </label>
+                </td>
+                <td className="num">{formatAmount(l.amount, l.ingredient.unit)}</td>
+              </tr>
+            )
+          })}
         </tbody>
       </table>
 
@@ -106,8 +141,20 @@ function PlanCard({ step, number }: { step: PlanStep; number: number }) {
       )}
 
       {instructions.length ? (
-        <ol className="steps">{instructions.map((s, i) => <li key={i}>{s}</li>)}</ol>
-      ) : (
+        <ol className="steps">
+          {instructions.map((text, i) => {
+            const key = `${step.key}|s|${i}|${text}`
+            return (
+              <li key={i} className={done.has(key) ? 'done' : undefined}>
+                <label className="tick">
+                  <input type="checkbox" checked={done.has(key)} onChange={() => onToggle(key)} />
+                  <span>{text}</span>
+                </label>
+              </li>
+            )
+          })}
+        </ol>
+      ) : !step.extra && (
         <p className="hint">Noch keine Anleitung. <Link to={`/rezepte/${recipe.id}`}>Im Grundrezept ergänzen</Link></p>
       )}
       {recipe.note && <p className="note-box">{recipe.note}</p>}

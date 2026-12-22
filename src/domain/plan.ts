@@ -6,6 +6,7 @@
  *  - Übersteigt die Teigmenge das Fassungsvermögen der Rührschüssel, wird auf mehrere
  *    gleich große Rührgänge aufgeteilt.
  */
+import { newRecipe } from './factories'
 import { indexById, scaleFactor, usedAmount, wholePieces } from './pricing'
 import { CATEGORIES, type AppData, type Cake, type Ingredient, type Recipe, type Tier } from './types'
 
@@ -32,6 +33,8 @@ export interface PlanStep {
   lines: PlanLine[]
   /** Stückzutaten ohne Gewichtsangabe – Teigmenge ist dann zu niedrig */
   missingWeights: Ingredient[]
+  /** direkt im Stock eingetragene Zutaten – kein Grundrezept, nichts umzurechnen */
+  extra: boolean
 }
 
 export const isBakedSeparately = (r: Recipe) => r.category === 'Boden'
@@ -111,7 +114,32 @@ export function bakingPlan(cake: Cake, data: Pick<AppData, 'recipes' | 'ingredie
         return { ingredient, amount: ingredient.unit === 'Stk' ? wholePieces(perBatch) : perBatch }
       }),
       missingWeights: [...missing.values()],
+      extra: false,
     }
+  })
+
+  cake.tiers.forEach((tier, ti) => {
+    const totals = new Map<string, number>()
+    for (const item of tier.items) {
+      const ingredient = ingredients.get(item.ingredientId)
+      const amount = ingredient ? usedAmount(ingredient, item.amount) : 0
+      if (amount > 0) totals.set(ingredient!.id, (totals.get(ingredient!.id) ?? 0) + amount)
+    }
+    if (!totals.size) return
+    const key = `extra-${tier.id}`
+    steps.push({
+      key,
+      recipe: newRecipe({ id: key, name: 'Weitere Zutaten', category: 'Sonstiges' }),
+      tierIndexes: [ti],
+      tier,
+      factor: 1,
+      mass: 0,
+      capacity: 0,
+      batches: 1,
+      lines: [...totals].map(([id, amount]) => ({ ingredient: ingredients.get(id)!, amount })),
+      missingWeights: [],
+      extra: true,
+    })
   })
 
   // Reihenfolge: Böden zuerst (Stock für Stock), dann Füllungen, Cremes, Überzüge …
@@ -125,6 +153,3 @@ export const instructionSteps = (text: string) =>
     .split('\n')
     .map((l) => l.replace(/^\s*(?:\d+[.)]|[-•*])\s*/, '').trim())
     .filter(Boolean)
-
-/** „Stock 1“, „Stock 1 + 2“ … */
-export const describeTiers = (indexes: number[]) => `Stock ${indexes.map((i) => i + 1).join(' + ')}`

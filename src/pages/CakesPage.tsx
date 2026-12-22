@@ -1,8 +1,9 @@
 import { Link, useNavigate } from 'react-router'
 import { CakeSketch } from '../components/CakeSketch'
-import { createCake } from '../domain/actions'
+import { createCake, createSheetCake } from '../domain/actions'
 import { createId } from '../domain/factories'
 import { formatEuro } from '../domain/format'
+import { isSheetCake } from '../domain/geometry'
 import { calculateCake } from '../domain/pricing'
 import { useStore } from '../state/useStore'
 
@@ -12,9 +13,9 @@ export function CakesPage() {
   const navigate = useNavigate()
   const cakes = [...state.cakes].sort((a, b) => a.name.localeCompare(b.name, 'de'))
 
-  const create = () => {
+  const create = (make: typeof createCake) => {
     const id = createId()
-    update((d) => { createCake(d, id) })
+    update((d) => { make(d, id) })
     navigate(`/torte/${id}`)
   }
 
@@ -24,6 +25,7 @@ export function CakesPage() {
         {cakes.map((cake) => {
           const calc = calculateCake(cake, state)
           const tiers = cake.tiers.length
+          const isSheet = isSheetCake(cake)
           return (
             <Link key={cake.id} to={`/torte/${cake.id}`} className="cake-card">
               <div className="cake-card-sketch">
@@ -31,7 +33,7 @@ export function CakesPage() {
               </div>
               <h2>{cake.name || 'Ohne Namen'}</h2>
               <p className="meta">
-                {tiers} {tiers === 1 ? 'Stock' : 'Stöcke'} · {calc.portions} Stück
+                {isSheet ? 'Blechkuchen' : `${tiers} ${tiers === 1 ? 'Stock' : 'Stöcke'}`} · {calc.portions} Stück
               </p>
               <p className="price">
                 <b>{formatEuro(calc.total)}</b>
@@ -40,9 +42,13 @@ export function CakesPage() {
             </Link>
           )
         })}
-        <button type="button" className="cake-card new" onClick={create}>
+        <button type="button" className="cake-card new" onClick={() => create(createCake)}>
           <span className="plus" aria-hidden="true">+</span>
           Neue Torte
+        </button>
+        <button type="button" className="cake-card new" onClick={() => create(createSheetCake)}>
+          <span className="plus" aria-hidden="true">+</span>
+          Neuer Blechkuchen
         </button>
       </div>
       {!cakes.length && <p className="hint center">Noch keine Torten – lege deine erste an.</p>}

@@ -1,4 +1,4 @@
-import { DEFAULT_SIZE } from './geometry'
+import { DEFAULT_SIZE, SHEET_SIZE } from './geometry'
 import type { Cake, Ingredient, Recipe, Settings, Tier } from './types'
 
 export const DEFAULT_SETTINGS: Settings = { maxBatchMass: 2500 }
@@ -20,7 +20,10 @@ export const newRecipe = (patch: Partial<Recipe> = {}): Recipe => ({
   id: createId(),
   name: 'Neues Grundrezept',
   category: 'Boden',
+  shape: 'round',
   diameter: DEFAULT_SIZE.diameter,
+  length: DEFAULT_SIZE.diameter,
+  width: DEFAULT_SIZE.diameter,
   height: DEFAULT_SIZE.height,
   scaling: 'volume',
   note: '',
@@ -40,7 +43,11 @@ export const newTier = (diameter: number = DEFAULT_SIZE.diameter, height: number
   width: diameter,
   height,
   parts: recipeIds.map((recipeId) => ({ recipeId, percent: 100 })),
+  items: [],
 })
+
+/** Blechkuchen: ein „Stock“ in Blechform */
+export const newSheetTier = (): Tier => ({ ...newTier(), shape: 'sheet', ...SHEET_SIZE })
 
 export const newCake = (name = 'Neue Torte', tiers: Tier[] = [newTier()]): Cake => ({
   id: createId(),

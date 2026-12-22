@@ -1,8 +1,7 @@
+import { bakingPlan } from './plan'
+import { calculateCake } from './pricing'
 import { beforeEach, describe, expect, it } from 'vitest'
-import {
-  addIngredient, addPart, addTier, createCake, createRecipe, deleteCake, deleteIngredient, deleteRecipe, duplicateCake,
-  duplicateRecipe, duplicateTier, ingredientUsage, mergeIntoState, moveTier, recipeUsage, removePart, removeTier, replaceData,
-} from './actions'
+import { addIngredient, addItems, addPart, addTier, createCake, createRecipe, createSheetCake, deleteCake, deleteIngredient, deleteRecipe, describeUsage, duplicateCake, duplicateRecipe, duplicateTier, findCake, ingredientUsage, mergeIntoState, moveItem, moveTier, recipeUsage, removePart, removeTier, replaceData } from './actions'
 import { newTier } from './factories'
 import { normalizeState } from './normalize'
 import { createSeedData } from './seed'
@@ -137,5 +136,50 @@ describe('Sicherung', () => {
     mergeIntoState(s, { ...createSeedData(), settings: { maxBatchMass: 999 } })
     expect(s.settings.maxBatchMass).toBe(1800)
     expect(s.cakes.find((c) => c.id === cakeId)).toBeTruthy()
+  })
+})
+
+describe('Rezeptzutaten', () => {
+  it('hängt mehrere Zutaten an und verschiebt sie', () => {
+    const data = createSeedData()
+    const recipe = data.recipes[0]
+    recipe.items = []
+    addItems(recipe.items, ['a', 'b', 'c'])
+    moveItem(recipe.items, 2, 0)
+    expect(recipe.items.map((i) => i.ingredientId)).toEqual(['c', 'a', 'b'])
+    moveItem(recipe.items, 0, 5)
+    expect(recipe.items.map((i) => i.ingredientId)).toEqual(['c', 'a', 'b'])
+  })
+})
+
+describe('Blechkuchen', () => {
+  it('wird mit Blechform und passender Stückzahl angelegt', () => {
+    const data = createSeedData()
+    const id = createSheetCake(data)
+    const cake = findCake(data, id)!
+    expect(cake.tiers[0]).toMatchObject({ shape: 'sheet', length: 40, width: 30, height: 2 })
+    expect(cake.portions).toBe(24)
+    addTier(data, id)
+    expect(cake.tiers[1]).toMatchObject({ length: 40, width: 30 })
+  })
+})
+
+describe('Zutaten direkt im Stock', () => {
+  it('zählen zu Kosten und Backplan und verschwinden mit der Zutat', () => {
+    const data = createSeedData()
+    const cake = data.cakes[0]
+    const cream = data.ingredients.find((i) => i.name === 'Schlagobers')!
+    const before = calculateCake(cake, data)
+    cake.tiers[0].items.push({ ingredientId: cream.id, amount: 250 })
+
+    expect(calculateCake(cake, data).ingredients).toBeCloseTo(before.ingredients + cream.packPrice)
+    const step = bakingPlan(cake, data).at(-1)!
+    expect(step).toMatchObject({ extra: true, lines: [{ amount: 250 }] })
+
+    addTier(data, cake.id)
+    expect(cake.tiers[1].items).toEqual([])
+    expect(describeUsage(data, cream.id)).toBe('3 Rezepte · 1 Torte')
+    deleteIngredient(data, cream.id)
+    expect(cake.tiers[0].items).toEqual([])
   })
 })

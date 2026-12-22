@@ -70,8 +70,9 @@ export function mergeData(current: AppData, incoming: AppData): AppData {
     if (twin) ingredientIds.set(ingredient.id, twin.id)
     else result.ingredients.push(ingredient)
   }
-  for (const r of inc.recipes)
-    for (const item of r.items) item.ingredientId = ingredientIds.get(item.ingredientId) ?? item.ingredientId
+  const itemLists = [...inc.recipes, ...inc.cakes.flatMap((c) => c.tiers)]
+  for (const { items } of itemLists)
+    for (const item of items) item.ingredientId = ingredientIds.get(item.ingredientId) ?? item.ingredientId
 
   const recipeIds = new Map<string, string>()
   upsert(result.recipes, inc.recipes, recipeIds)

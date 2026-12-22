@@ -7,7 +7,8 @@ export type Category = (typeof CATEGORIES)[number]
 /** Wie ein Grundrezept auf eine andere Größe umgerechnet wird. */
 export type Scaling = 'volume' | 'surface'
 
-export type TierShape = 'round' | 'rect'
+/** `rect` = eckige Torte (Rand sichtbar), `sheet` = Blechkuchen (Rand bleibt im Blech) */
+export type TierShape = 'round' | 'rect' | 'sheet'
 
 export interface Ingredient {
   id: string
@@ -30,8 +31,14 @@ export interface Recipe {
   id: string
   name: string
   category: Category
+  /** Form der Grundgröße */
+  shape: TierShape
   /** Grundgröße: Durchmesser in cm (rund) */
   diameter: number
+  /** Grundgröße: Länge in cm (eckig, Blech) */
+  length: number
+  /** Grundgröße: Breite in cm (eckig, Blech) */
+  width: number
   /** Grundgröße: Höhe in cm */
   height: number
   scaling: Scaling
@@ -61,6 +68,8 @@ export interface Tier {
   width: number
   height: number
   parts: TierPart[]
+  /** Einzelne Zutaten ohne Grundrezept (z. B. Schlagobers) – Menge genau wie eingegeben, ohne Umrechnung */
+  items: RecipeItem[]
 }
 
 export interface Cake {
